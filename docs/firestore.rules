@@ -31,7 +31,7 @@ service cloud.firestore {
         && request.resource.data.kidEmail is string
         && (!('kidUid' in request.resource.data) || request.resource.data.kidUid == null);
 
-      allow read: if isParent() || isKid();
+      allow read: if isParent() || isKid() || (signedIn() && !familyExists());
 
       allow update: if isParent()
         && request.resource.data.parentUid == resource.data.parentUid

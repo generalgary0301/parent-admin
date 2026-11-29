@@ -70,14 +70,13 @@
   /* ---------- views ---------- */
   function shell(inner, hideNav){
     var s=S();
-    var online=s.device.bound && s.device.online && !s.settings.pause.on;
     var pause=s.settings.pause.on;
     var th=s.theater.active;
-    var status = !s.device.bound ? '<span class="pill">尚未綁定 iPad</span>'
+    var kidReady=s.child&&s.child.kidReady;
+    var status = !kidReady ? '<span class="pill">律恩帳號未設定</span>'
       : pause ? '<span class="pill off"><i class="dot"></i>已暫停</span>'
       : th ? '<span class="pill" style="color:var(--gold);background:rgba(255,209,102,.14)"><i class="dot"></i>放映中</span>'
-      : online ? '<span class="pill on"><i class="dot"></i>iPad 在線</span>'
-      : '<span class="pill">離線・'+esc(fmt(s.device.lastSeen))+'</span>';
+      : '<span class="pill on"><i class="dot"></i>律恩帳號已設定</span>';
     return '<div class="demo-banner">爸爸遠端管理・連到真實雲端（不是練習網站）</div>'+
       '<header class="top"><div class="brand"><div class="logo">👨‍👦</div><div><h1>爸爸遠端管理</h1><p>律恩的太空學習基地</p></div></div>'+status+'</header>'+
       '<div class="wrap">'+inner+'</div>'+
@@ -148,10 +147,14 @@
       '<div class="stat"><b>'+zyDoneCount()+' / '+CUR.zy.length+'</b><span>注音關卡</span></div>'+
       '<div class="stat"><b>'+mathDoneCount()+' / '+CUR.math.length+'</b><span>數學關卡</span></div></div></div>';
 
-    inner+='<div class="card"><h2>裝置</h2>';
-    if(s.device.bound){
-      inner+='<div class="row"><div><b>'+esc(s.device.name)+'</b><div class="muted">編號 '+esc(s.device.id)+'・最後同步 '+esc(fmt(s.device.lastSeen))+'</div></div></div>';
-    } else inner+='<p class="muted" style="margin:0">尚未綁定</p>';
+    inner+='<div class="card"><h2>律恩的帳號</h2>';
+    if(!s.child||!s.child.kidReady){
+      inner+='<p class="muted" style="margin:0">律恩帳號未設定。請先設 6 位登入密碼。</p>';
+    }else if(s.device.lastSeen){
+      inner+='<div class="okbox" style="margin:0"><b>律恩帳號已設定</b><div class="muted">最後同步 '+esc(fmt(s.device.lastSeen))+(s.device.name?'・'+esc(s.device.name):'')+'</div></div>';
+    }else{
+      inner+='<div class="okbox" style="margin:0"><b>律恩帳號已設定</b><div class="muted">還沒有從學習網站同步進度。請律恩在學習網站點頭像登入後練習。</div></div>';
+    }
     if(sch) inner+='<p class="muted" style="margin:8px 0 0">每天休息時段：'+esc(sch.start)+'–'+esc(sch.end)+'（台北時間）</p>';
     inner+='<p class="muted" style="margin:8px 0 0">今天還可兌換 <b>'+left+'</b> 次（上限 '+s.settings.cap+'）・選擇題 '+ (s.settings.qsec||'不計時') +(s.settings.qsec?' 秒':'')+'・輸入題 '+(s.settings.isec||'不計時')+(s.settings.isec?' 秒':'')+'</p></div>';
 
@@ -196,7 +199,7 @@
   }
 
   function confirmPause(){
-    modal('暫停學習網站','<p>律恩的 iPad 連上網後會立刻進入休息畫面，不能練習也不能看放映室。離線時要等下次上網才會生效。</p>',
+    modal('暫停學習網站','<p>律恩已登入的裝置連上網後會立刻進入休息畫面，不能練習也不能看放映室。離線時要等下次上網才會生效。</p>',
       '<button class="btn danger" id="m-ok">確定暫停</button><button class="btn ghost" id="m-no">取消</button>');
     $('#m-ok').onclick=function(){closeModal();Store.pauseNow();toast('已暫停學習網站');go(tab);};
     $('#m-no').onclick=closeModal;
@@ -285,7 +288,7 @@
     var s=S();
     var inner='<div class="card hero-stars"><div class="muted">存摺餘額</div><div class="n" id="bal">⭐ '+s.reward.bal+'</div>'+
       '<div class="u">累計 '+s.reward.earned+' 顆・已兌換 '+s.reward.hist.length+' 次</div></div>'+
-      '<div class="card"><h2>加減星星</h2><p class="muted">每一次加減都會留下紀錄，律恩的 iPad 上網後會同步到存摺。</p>'+
+      '<div class="card"><h2>加減星星</h2><p class="muted">每一次加減都會留下紀錄，律恩已登入的裝置上網後會同步到存摺。</p>'+
       '<div class="stepper"><button id="m5">−5</button><button id="m1">−</button><div class="val" id="adj">+1</div><button id="p1">＋</button><button id="p5">+5</button></div>'+
       '<label class="field"><span>原因（會寫進紀錄）</span><input type="text" id="reason" placeholder="例如：週末獎勵、作業提早寫完"></label>'+
       '<button class="btn gold" id="apply">寫入存摺</button></div>'+
@@ -324,7 +327,7 @@
         '<p class="muted">共 '+s.theater.totalMin+' 分鐘・將於 '+esc(fmtClock(s.theater.endAt))+' 結束（台北時間）</p>'+
         '<button class="btn danger" id="end-th">立即結束放映</button></div>';
     } else {
-      inner+='<div class="card"><h2>📺 遠端開放放映室</h2><p class="muted">不必等存滿星星。開放後，律恩的 iPad 連上網就會進入放映室並開始計時。時間到一樣會跳出提醒。</p>'+
+      inner+='<div class="card"><h2>📺 遠端開放放映室</h2><p class="muted">不必等存滿星星。開放後，律恩已登入的裝置連上網就會進入放映室並開始計時。時間到一樣會跳出提醒。</p>'+
         '<div class="seg" id="mins">'+[10,15,20,30].map(function(n){return '<button data-m="'+n+'" class="'+(n===15?'on':'')+'">'+n+' 分</button>';}).join('')+'</div>'+
         '<label class="field"><span>或輸入分鐘數（1–60）</span><input type="number" id="custom" min="1" max="60" placeholder="例如 15"></label>'+
         '<button class="btn gold" id="open">開放放映室</button></div>';
@@ -419,7 +422,7 @@
   function viewPair(){
     var s=S();
     var inner='<div class="card"><h2>👦 律恩的登入帳號</h2>'+
-      '<p class="muted">管理者是「爸爸」（這個 Google 帳號），使用者是「律恩」。律恩在學習網站點自己的頭像，輸入 6 位數字密碼即可登入；任何裝置都能用，不必綁定某一台 iPad。未登入時，學習網站照舊只存在該裝置。</p>';
+      '<p class="muted">管理者是「爸爸」（這個 Google 帳號），使用者是「律恩」。律恩在學習網站點自己的頭像，輸入 6 位數字密碼即可登入。任何裝置都能用這個帳號，不必限定某一台裝置。未登入時，學習網站照舊只存在該裝置。</p>';
     if(s.child&&s.child.kidReady){
       inner+='<div class="okbox"><b>律恩的登入已設定</b><div class="muted">學習網站右上角會出現「👦 登入」。第一次在某台裝置登入時，若那台已有進度，會一次匯入帳號；若和雲端不一樣，會請你選擇，不會默默覆蓋。</div></div>';
       inner+='<h3>變更密碼</h3><label class="field"><span>目前的 6 位密碼</span><input type="password" id="old-pin" inputmode="numeric" maxlength="6"></label>'+

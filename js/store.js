@@ -38,9 +38,10 @@ window.Store = (function(){
       state.bootError='找不到 Firebase 設定。'; emit(); return;
     }
     try{
-      if(!firebase.apps.length)firebase.initializeApp(window.ZY_FIREBASE_CONFIG);
-      auth=firebase.auth();
-      db=firebase.firestore();
+      var app;
+      try{app=firebase.app('parent-admin');}catch(e0){app=firebase.initializeApp(window.ZY_FIREBASE_CONFIG,'parent-admin');}
+      auth=firebase.auth(app);
+      db=firebase.firestore(app);
       ready=true;
       auth.onAuthStateChanged(function(u){onUser(u);});
     }catch(e){state.bootError='Firebase 初始化失敗：'+(e.message||e); emit();}
@@ -176,7 +177,7 @@ window.Store = (function(){
     },{merge:true}).then(function(){
       audit((n>0?'加':'扣')+Math.abs(n)+' 顆星星'+(reason?'：'+reason:''));
     }).catch(function(e){state.bootError=explain(e);emit();});
-    // 樂觀更新顯示（實際餘額等 iPad／裝置套用後上傳）
+    // 樂觀更新顯示（實際餘額等律恩已登入的裝置套用後再上傳）
     state.starLog.unshift({t:item.t,n:n,reason:item.reason,by:'爸爸（待裝置套用）'});
     emit();
   }
@@ -256,14 +257,28 @@ window.Store = (function(){
     });
   }
   function changeKidPin(oldPin,newPin){
+    if(!/^\d{6}$/.test(oldPin)) return Promise.reject(new Error('請輸入目前的 6 位數字密碼'));
     if(!/^\d{6}$/.test(newPin)) return Promise.reject(new Error('新密碼請用 6 位數字'));
+    if(oldPin===newPin) return Promise.reject(new Error('新密碼要和目前的不一樣'));
     var kidApp;
     try{kidApp=firebase.app('kid-setup');}catch(e){kidApp=firebase.initializeApp(window.ZY_FIREBASE_CONFIG,'kid-setup');}
     var ka=firebase.auth(kidApp);
-    return ka.signInWithEmailAndPassword(KID_EMAIL,oldPin).then(function(){
+    var start=ka.currentUser?ka.signOut():Promise.resolve();
+    return start.then(function(){
+      return ka.signInWithEmailAndPassword(KID_EMAIL,oldPin);
+    }).then(function(){
       return ka.currentUser.updatePassword(newPin);
     }).then(function(){return ka.signOut();}).then(function(){
       audit('已變更律恩的登入密碼');
+    }).catch(function(e){
+      try{if(ka.currentUser)ka.signOut();}catch(x){}
+      var c=e&&e.code||'';
+      if(c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/invalid-login-credentials'||c==='auth/user-not-found'||c==='auth/invalid-email'){
+        return Promise.reject(new Error('目前的密碼不對。請再試一次；若忘記了，到 Firebase 控制台 Authentication → Users，找到 '+KID_EMAIL+'，把密碼重設成新的 6 位數字。'));
+      }
+      if(c==='auth/too-many-requests') return Promise.reject(new Error('嘗試太多次，請稍後再試。'));
+      if(c==='auth/requires-recent-login') return Promise.reject(new Error('為了安全，請再輸入一次目前的密碼後重試。'));
+      return Promise.reject(new Error(explain(e)));
     });
   }
 
