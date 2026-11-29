@@ -99,7 +99,7 @@
       '<div class="keys">'+['1','2','3','4','5','6','7','8','9','清除','0','⌫'].map(function(k){
         return '<button class="'+(k==='清除'||k==='⌫'?'fn':'')+'" data-k="'+k+'">'+k+'</button>';
       }).join('')+'</div>'+
-      '<p class="muted" style="text-align:center;margin-top:28px">原本的學習網站完全保留不動。<br>律恩之後用新的互動版練習；這裡只給爸爸管理，網址獨立。</p></div>';
+      '<p class="muted" style="text-align:center;margin-top:28px">學習網站仍是原本網址，首頁會加上互動區。<br>這裡是獨立的爸爸管理網站，只管理、不練習。</p></div>';
     drawDots();
     app.querySelectorAll('[data-k]').forEach(function(b){
       b.onclick=function(){key(b.getAttribute('data-k'));};
@@ -222,6 +222,7 @@
     inner+=zyBlock();
     inner+=listGalaxy('📚 部首星系', CUR.rad, 'rad');
     inner+=listGalaxy('🔢 數學星系', CUR.math, 'math');
+    inner+='<div class="card galaxy"><div class="ghead"><b>🎮 互動區</b></div><p class="muted" style="margin:0">會做在學習網站首頁，不另開網址。關卡定案後，這裡會一起顯示進度；上傳時與國語、數學同一份律恩帳號。</p></div>';
 
     app.className='app';
     app.innerHTML=shell(inner);
@@ -391,7 +392,7 @@
 
     inner+='<div class="card"><h2>操作紀錄</h2><button class="btn ghost" data-go="log">查看全部紀錄</button></div>';
 
-    inner+='<div class="card"><h2>預覽工具</h2><p class="muted">把示範資料還原成一開始的樣子，不影響原本的學習網站，也不影響之後的互動版存檔。</p>'+
+    inner+='<div class="card"><h2>預覽工具</h2><p class="muted">把示範資料還原成一開始的樣子，不影響學習網站上律恩的真實存檔。</p>'+
       '<div class="btn-row"><button class="btn ghost" id="reset">還原示範資料</button><button class="btn ghost" id="logout">登出</button></div></div>';
 
     app.className='app';
@@ -410,7 +411,7 @@
     };
     app.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){go(b.getAttribute('data-go'));};});
     $('#reset').onclick=function(){
-      modal('還原示範資料','<p>會清掉你在這個預覽網站裡做的測試操作，回到一開始的示範進度。原本的學習網站、之後的互動版，以及律恩的真實存檔都不會被碰到。</p>',
+      modal('還原示範資料','<p>會清掉你在這個預覽網站裡做的測試操作，回到一開始的示範進度。學習網站和律恩的真實存檔都不會被碰到。</p>',
         '<button class="btn danger" id="m-ok">確定還原</button><button class="btn ghost" id="m-no">取消</button>');
       $('#m-ok').onclick=function(){closeModal();Store.reset();toast('已還原示範資料');go('home');};
       $('#m-no').onclick=closeModal;
@@ -437,7 +438,7 @@
     inner+='</div>';
 
     var p=s.pairing;
-    inner+='<div class="card"><h2>一次性配對碼</h2><p class="muted">在<strong>新的互動版</strong>（律恩的 iPad）「連到爸爸管理」畫面輸入這組碼。10 分鐘內有效，用過就失效。原本的學習網站不會加這個功能。</p>';
+    inner+='<div class="card"><h2>一次性配對碼</h2><p class="muted">在<strong>學習網站</strong>（律恩的 iPad）「用律恩的帳號連到爸爸管理」畫面輸入這組碼。10 分鐘內有效，用過就失效。第一次連上時，會把這台 iPad 既有的進度一次匯入帳號，不會清掉星星。</p>';
     if(p && new Date(p.exp)>Date.now()){
       inner+='<div class="code-box">'+esc(p.code)+'</div>'+
         '<p class="muted" style="text-align:center">有效至 '+esc(fmtClock(p.exp))+'（台北時間）</p>'+
@@ -447,12 +448,13 @@
     }
     inner+='</div>';
 
-    inner+='<div class="card"><h2>之後怎麼接到練習網站</h2><ol class="muted" style="padding-left:20px">'+
-      '<li>原本的學習網站（zhuyin-space）完全保留、不再修改。</li>'+
-      '<li>新的互動版另開網址。只在互動版加上「律恩登入／配對」：在 iPad 輸入一次配對碼即可，之後打開會自動連上，不必每次登入，也不用讓小孩記密碼。</li>'+
-      '<li>連線時，互動版會上傳進度與星星，並套用你在這個管理網站改的設定（秒數、暫停、關卡、放映室）。</li>'+
-      '<li>離線時照常練習，等到有網路再同步。</li></ol>'+
-      '<p class="muted">要等新的互動版做好後再接上。本預覽不會改原本的學習網站。</p></div>';
+    inner+='<div class="card"><h2>之後怎麼接到學習網站</h2><ol class="muted" style="padding-left:20px">'+
+      '<li>整體只有兩個網址：學習網站（含首頁「🎮 互動區」）＋這個爸爸管理網站。</li>'+
+      '<li>在學習網站加上「律恩帳號登入／配對」：在 iPad 輸入一次配對碼即可，之後打開會自動連上，不必每次登入，也不用讓小孩記密碼。</li>'+
+      '<li>第一次連上時，會把這台 iPad 目前的進度（星星、闖關）一次匯入律恩的帳號，不會從頭算。</li>'+
+      '<li>未登入時，學習網站照舊能練，進度只存在該裝置。</li>'+
+      '<li>連線後會上傳國語、數學、互動區的紀錄，並套用你在這裡改的設定（秒數、暫停、關卡、放映室）。離線照常練習，有網路再同步。</li></ol>'+
+      '<p class="muted">要等學習網站首頁的互動區穩定後再接上。本預覽不會改學習網站的存檔。</p></div>';
 
     app.className='app';
     app.innerHTML=shell(inner);
@@ -482,7 +484,7 @@
 
   function viewGuide(){
     var inner='<div class="card guide"><h2>🛡 整台 iPad 的權限（蘋果內建）</h2>'+
-      '<p>這個管理網站只能管「新互動版裡」的練習、星星和放映室。若要限制安裝 App、YouTube 使用時間、或在睡覺時鎖住整台平板，請用蘋果的「家人共享」＋「螢幕使用時間」。以下依 <a href="https://support.apple.com/zh-tw/108806" target="_blank" rel="noopener">Apple 支援（2026 年 10 月更新，適用 iPadOS 27）</a> 整理。</p>'+
+      '<p>這個管理網站只能管學習網站裡的練習、互動區、星星和放映室。若要限制安裝 App、YouTube 使用時間、或在睡覺時鎖住整台平板，請用蘋果的「家人共享」＋「螢幕使用時間」。以下依 <a href="https://support.apple.com/zh-tw/108806" target="_blank" rel="noopener">Apple 支援（2026 年 10 月更新，適用 iPadOS 27）</a> 整理。</p>'+
       '<h3>一、先設定家人共享</h3>'+
       '<ol><li>在你自己的 iPhone 打開「設定」，點你的名字，再點「家人共享」。</li>'+
       '<li>為律恩建立「兒童帳號」（他自己的 Apple 帳號，不要共用你的）。</li>'+
