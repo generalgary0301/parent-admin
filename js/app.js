@@ -1,0 +1,544 @@
+(function(){
+  var $ = function(s,el){return (el||document).querySelector(s);};
+  var app = $('#app');
+  var tab = 'home';
+  var pin='';
+  var toastT=0;
+
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function S(){return Store.get();}
+
+  function fmt(iso){
+    if(!iso) return '—';
+    var d=new Date(iso); if(isNaN(d)) return iso;
+    var now=new Date();
+    var pad=function(n){return ('0'+n).slice(-2);};
+    var t=d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate()+' '+pad(d.getHours())+':'+pad(d.getMinutes());
+    var diff=now-d;
+    if(diff>=0 && diff<60*1000) return '剛剛';
+    if(diff>=0 && diff<60*60*1000) return Math.floor(diff/60000)+' 分鐘前';
+    if(diff>=0 && diff<24*60*60*1000 && d.getDate()===now.getDate()) return '今天 '+pad(d.getHours())+':'+pad(d.getMinutes());
+    return t+'（台北時間）';
+  }
+  function fmtClock(iso){
+    var d=new Date(iso); if(isNaN(d)) return '';
+    var pad=function(n){return ('0'+n).slice(-2);};
+    return pad(d.getHours())+':'+pad(d.getMinutes());
+  }
+  function mmss(ms){
+    var s=Math.max(0,Math.ceil(ms/1000));
+    var m=Math.floor(s/60); s=s%60;
+    return ('0'+m).slice(-2)+':'+('0'+s).slice(-2);
+  }
+
+  function toast(msg){
+    var t=$('#toast'); if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t);}
+    t.textContent=msg; t.classList.add('show');
+    clearTimeout(toastT); toastT=setTimeout(function(){t.classList.remove('show');},2200);
+  }
+
+  function modal(title, body, buttons){
+    closeModal();
+    var d=document.createElement('div'); d.className='modal'; d.id='modal';
+    d.innerHTML='<div class="box"><h2>'+title+'</h2>'+body+'<div class="btn-row" style="margin-top:12px">'+buttons+'</div></div>';
+    document.body.appendChild(d);
+    d.addEventListener('click',function(e){if(e.target===d) closeModal();});
+    return d;
+  }
+  function closeModal(){var m=$('#modal'); if(m)m.remove();}
+
+  /* ---------- progress helpers ---------- */
+  function peek(key){return S().lvp[key]||{runs:0,stars:0,tries:0};}
+  function done(key){return peek(key).stars>0;}
+  function forced(key){return !!S().settings.forceOpen[key];}
+  function zyDoneCount(){
+    return CUR.zy.filter(function(x){return done(x.key);}).length;
+  }
+  function mathDoneCount(){
+    return CUR.math.filter(function(x){return done(x.key);}).length;
+  }
+  function statusOf(key, prevDone){
+    if(done(key)) return 'done';
+    if(forced(key) || S().settings.unlockAll) return 'open';
+    if(prevDone) return 'next';
+    return 'locked';
+  }
+  function tagOf(st){
+    return {done:'已過關',open:'已開放',next:'進行中',locked:'未解鎖'}[st]||st;
+  }
+
+  /* ---------- views ---------- */
+  function shell(inner, hideNav){
+    var s=S();
+    var online=s.device.bound && s.device.online && !s.settings.pause.on;
+    var pause=s.settings.pause.on;
+    var th=s.theater.active;
+    var status = !s.device.bound ? '<span class="pill">尚未綁定 iPad</span>'
+      : pause ? '<span class="pill off"><i class="dot"></i>已暫停</span>'
+      : th ? '<span class="pill" style="color:var(--gold);background:rgba(255,209,102,.14)"><i class="dot"></i>放映中</span>'
+      : online ? '<span class="pill on"><i class="dot"></i>iPad 在線</span>'
+      : '<span class="pill">離線・'+esc(fmt(s.device.lastSeen))+'</span>';
+    return '<div class="demo-banner">預覽版・示範資料（不是律恩的真實進度）・獨立管理網站，不與練習網站重疊</div>'+
+      '<header class="top"><div class="brand"><div class="logo">👨‍👦</div><div><h1>爸爸遠端管理</h1><p>律恩的太空學習基地</p></div></div>'+status+'</header>'+
+      '<div class="wrap">'+inner+'</div>'+
+      (hideNav?'':'<nav class="nav">'+
+        navBtn('home','🏠','總覽')+navBtn('progress','🗺️','進度')+navBtn('stars','⭐','星星')+
+        navBtn('theater','📺','放映')+navBtn('more','⚙️','更多')+
+      '</nav>');
+  }
+  function navBtn(id,e,l){return '<button data-tab="'+id+'" class="'+(tab===id?'on':'')+'"><span class="e">'+e+'</span>'+l+'</button>';}
+
+  function viewLogin(){
+    app.className='app login-mode';
+    app.innerHTML='<div class="login">'+
+      '<div class="demo-banner">預覽版・示範資料・獨立的爸爸管理網站</div>'+
+      '<div class="hero"><div class="logo">👨‍👦</div><h1>爸爸遠端管理</h1>'+
+      '<p class="sub">在自己的手機查看律恩 iPad 的學習進度，並遠端調整設定。<br>正式啟用後會改用爸爸的 Google 帳號登入。</p></div>'+
+      '<p class="muted" style="text-align:center">預覽密碼：1205（與目前家長密碼相同）</p>'+
+      '<div class="pin-dots" id="dots"></div><div class="feedback" id="fb"></div>'+
+      '<div class="keys">'+['1','2','3','4','5','6','7','8','9','清除','0','⌫'].map(function(k){
+        return '<button class="'+(k==='清除'||k==='⌫'?'fn':'')+'" data-k="'+k+'">'+k+'</button>';
+      }).join('')+'</div>'+
+      '<p class="muted" style="text-align:center;margin-top:28px">原本的學習網站完全保留不動。<br>律恩之後用新的互動版練習；這裡只給爸爸管理，網址獨立。</p></div>';
+    drawDots();
+    app.querySelectorAll('[data-k]').forEach(function(b){
+      b.onclick=function(){key(b.getAttribute('data-k'));};
+    });
+  }
+  function drawDots(){
+    var d=$('#dots'); if(!d)return;
+    d.innerHTML=[0,1,2,3].map(function(i){return '<i class="'+(i<pin.length?'on':'')+'"></i>';}).join('');
+  }
+  function key(k){
+    var fb=$('#fb'); if(fb) fb.textContent='';
+    if(k==='清除'){pin='';drawDots();return;}
+    if(k==='⌫'){pin=pin.slice(0,-1);drawDots();return;}
+    if(pin.length>=4) return;
+    pin+=k; drawDots();
+    if(pin.length===4){
+      if(Store.login(pin)){pin=''; go(tab==='login'?'home':tab);}
+      else{
+        if(fb) fb.textContent='密碼不對，再試一次';
+        var box=$('.keys'); if(box){box.classList.add('shake'); setTimeout(function(){box.classList.remove('shake');},400);}
+        pin=''; setTimeout(drawDots,250);
+      }
+    }
+  }
+
+  function viewHome(){
+    var s=S();
+    var usedToday=s.reward.hist.filter(function(h){return h.t.slice(0,10)===Store.today() || (new Date(h.t).toDateString()===new Date().toDateString());}).length;
+    // usedToday based on local date
+    usedToday = s.reward.hist.filter(function(h){
+      var d=new Date(h.t); var n=new Date();
+      return d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth()&&d.getDate()===n.getDate();
+    }).length;
+    var left=Math.max(0,s.settings.cap-usedToday);
+    var pause=s.settings.pause.on;
+    var sch=s.settings.pause.schedule;
+    var thLeft=Store.theaterLeft();
+    var inner='';
+
+    if(!s.device.bound){
+      inner+='<div class="card warnbox"><b>還沒有綁定律恩的 iPad</b><p class="muted" style="margin:6px 0 0">綁定後，這台 iPad 會在練習時上傳紀錄，其他手機仍只保存在自己裝置裡。</p>'+
+        '<button class="btn gold" id="go-pair">產生配對碼</button></div>';
+    }
+
+    if(pause){
+      inner+='<div class="card warnbox"><b>🌙 學習網站目前已暫停</b><p class="muted" style="margin:6px 0 0">律恩的 iPad 連上網後會看到休息畫面，無法繼續練習或放映。</p>'+
+        '<button class="btn teal" id="resume">恢復學習</button></div>';
+    }
+    if(s.theater.active && thLeft>0){
+      inner+='<div class="card" style="background:rgba(255,209,102,.1)"><b>📺 放映室進行中</b>'+
+        '<div class="timer-big" id="th-left">'+mmss(thLeft)+'</div>'+
+        '<p class="muted" style="text-align:center;margin:0">將於 '+esc(fmtClock(s.theater.endAt))+' 結束（台北時間）</p>'+
+        '<button class="btn danger" id="end-th">立即結束放映</button></div>';
+    }
+
+    inner+='<div class="card hero-stars"><div class="muted">律恩的星星存摺</div>'+
+      '<div class="n">⭐ '+s.reward.bal+'</div>'+
+      '<div class="u">累計存了 '+s.reward.earned+' 顆・已兌換 '+s.reward.hist.length+' 次</div>'+
+      '<div class="stats"><div class="stat"><b>'+(s.lvp.strokeDone||0)+' / '+CUR.strokeTotal+'</b><span>筆順符號</span></div>'+
+      '<div class="stat"><b>'+zyDoneCount()+' / '+CUR.zy.length+'</b><span>注音關卡</span></div>'+
+      '<div class="stat"><b>'+mathDoneCount()+' / '+CUR.math.length+'</b><span>數學關卡</span></div></div></div>';
+
+    inner+='<div class="card"><h2>裝置</h2>';
+    if(s.device.bound){
+      inner+='<div class="row"><div><b>'+esc(s.device.name)+'</b><div class="muted">編號 '+esc(s.device.id)+'・最後同步 '+esc(fmt(s.device.lastSeen))+'</div></div></div>';
+    } else inner+='<p class="muted" style="margin:0">尚未綁定</p>';
+    if(sch) inner+='<p class="muted" style="margin:8px 0 0">每天休息時段：'+esc(sch.start)+'–'+esc(sch.end)+'（台北時間）</p>';
+    inner+='<p class="muted" style="margin:8px 0 0">今天還可兌換 <b>'+left+'</b> 次（上限 '+s.settings.cap+'）・選擇題 '+ (s.settings.qsec||'不計時') +(s.settings.qsec?' 秒':'')+'・輸入題 '+(s.settings.isec||'不計時')+(s.settings.isec?' 秒':'')+'</p></div>';
+
+    inner+='<div class="quick">'+
+      '<button class="qbtn gold" data-go="stars"><span class="e">⭐</span><b>加減星星</b><span>會留下紀錄</span></button>'+
+      '<button class="qbtn" data-go="theater"><span class="e">📺</span><b>開放放映室</b><span>遠端給 N 分鐘</span></button>'+
+      (pause
+        ? '<button class="qbtn ok" id="q-resume"><span class="e">☀️</span><b>恢復學習</b><span>取消暫停</span></button>'
+        : '<button class="qbtn warn" id="q-pause"><span class="e">🌙</span><b>暫停網站</b><span>例如睡覺時間</span></button>')+
+      '<button class="qbtn" data-go="progress"><span class="e">🔓</span><b>開關關卡</b><span>指定開放或解鎖</span></button>'+
+      '</div>';
+
+    inner+='<div class="card" style="margin-top:12px"><h2>最近紀錄</h2>';
+    if(!s.audit.length) inner+='<div class="empty">還沒有操作紀錄</div>';
+    else s.audit.slice(0,5).forEach(function(a){
+      inner+='<div class="log"><div style="flex:1">'+esc(a.text)+'<div class="when">'+esc(fmt(a.t))+'</div></div></div>';
+    });
+    inner+='</div>';
+
+    app.className='app';
+    app.innerHTML=shell(inner);
+    bindNav();
+    var gp=$('#go-pair'); if(gp) gp.onclick=function(){go('pair');};
+    var rs=$('#resume'); if(rs) rs.onclick=function(){Store.resume();toast('已恢復學習網站');go('home');};
+    var qr=$('#q-resume'); if(qr) qr.onclick=function(){Store.resume();toast('已恢復學習網站');go('home');};
+    var qp=$('#q-pause'); if(qp) qp.onclick=confirmPause;
+    var et=$('#end-th'); if(et) et.onclick=function(){Store.endTheater();toast('已結束放映室');go('home');};
+    app.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){go(b.getAttribute('data-go'));};});
+    if(s.theater.active) tickTheater();
+  }
+
+  function tickTheater(){
+    var el=$('#th-left'); if(!el) return;
+    var left=Store.theaterLeft();
+    if(left<=0){Store.endTheater();toast('放映時間到了');go(tab);return;}
+    el.textContent=mmss(left);
+    setTimeout(function(){ if(tab==='home'||tab==='theater') tickTheater(); },500);
+  }
+
+  function confirmPause(){
+    modal('暫停學習網站','<p>律恩的 iPad 連上網後會立刻進入休息畫面，不能練習也不能看放映室。離線時要等下次上網才會生效。</p>',
+      '<button class="btn danger" id="m-ok">確定暫停</button><button class="btn ghost" id="m-no">取消</button>');
+    $('#m-ok').onclick=function(){closeModal();Store.pauseNow();toast('已暫停學習網站');go(tab);};
+    $('#m-no').onclick=closeModal;
+  }
+
+  function viewProgress(){
+    var s=S();
+    var inner='<div class="card"><h2>關卡與解鎖</h2><p class="muted" style="margin:0 0 8px">學習網站預設仍是由下往上按順序解鎖。你可以「全部解鎖」，或只開放指定關卡給律恩先試。</p>'+
+      '<label class="row"><div><b>全部解鎖</b><div class="muted">與學習網站家長專區的「全部解鎖」相同</div></div>'+
+      '<span class="toggle"><input type="checkbox" id="unlock-all"'+(s.settings.unlockAll?' checked':'')+'></span></label></div>';
+
+    inner+=galaxy('✍️ 筆順訓練基地', '完成 '+ (s.lvp.strokeDone||0)+' / '+CUR.strokeTotal+' 個符號（一個符號 3 關都過才算）', null);
+    inner+=zyBlock();
+    inner+=listGalaxy('📚 部首星系', CUR.rad, 'rad');
+    inner+=listGalaxy('🔢 數學星系', CUR.math, 'math');
+
+    app.className='app';
+    app.innerHTML=shell(inner);
+    bindNav();
+    $('#unlock-all').onchange=function(){Store.setUnlockAll(this.checked);toast(this.checked?'已全部解鎖':'已恢復依順序解鎖');go('progress');};
+    app.querySelectorAll('[data-force]').forEach(function(inp){
+      inp.onchange=function(){Store.setForce(inp.getAttribute('data-force'), inp.checked); toast(inp.checked?'已開放此關':'已取消指定開放'); go('progress');};
+    });
+  }
+
+  function galaxy(title, sub){
+    return '<div class="card galaxy"><div class="ghead"><b>'+title+'</b></div><p class="muted" style="margin:0">'+sub+'</p></div>';
+  }
+  function listGalaxy(title, items, group){
+    var html='<div class="card galaxy"><div class="ghead"><b>'+title+'</b></div>';
+    var prevDone=true;
+    items.forEach(function(it){
+      var st=statusOf(it.key, prevDone);
+      if(!done(it.key) && !forced(it.key) && !S().settings.unlockAll) prevDone=false;
+      else if(!done(it.key)) { /* force/open doesn't complete the chain unless unlock all or done */ if(!S().settings.unlockAll) prevDone=false; }
+      var x=peek(it.key);
+      var sub=x.stars>0?('🌟×'+x.stars+(x.runs?'・本輪 '+x.runs+'/3':'')):(x.runs?('闖關 '+x.runs+'/3'):'尚未過關');
+      html+='<div class="lv"><div class="ic">'+it.icon+'</div><div class="meta"><b>'+esc(it.title)+' <span class="tag '+st+'">'+tagOf(st)+'</span></b>'+
+        '<div class="muted">'+sub+'</div></div>'+
+        (done(it.key)?'':'<span class="toggle" title="指定開放"><input type="checkbox" data-force="'+esc(it.key)+'"'+(forced(it.key)?' checked':'')+'></span>')+
+        '</div>';
+    });
+    return html+'</div>';
+  }
+  function zyBlock(){
+    var html='<div class="card galaxy"><div class="ghead"><b>🔤 注音符號練習</b><span class="muted">'+zyDoneCount()+' / '+CUR.zy.length+' 關</span></div>';
+    var prevDone=true;
+    // group planets 5 levels
+    var i=0;
+    CUR.planets.forEach(function(p){
+      var doneN=0;
+      for(var lv=1;lv<=5;lv++){ if(done('zy:'+p[0]+':'+lv)) doneN++; }
+      var key0='zy:'+p[0]+':1';
+      var anyForced=false;
+      for(var lv=1;lv<=5;lv++) if(forced('zy:'+p[0]+':'+lv)) anyForced=true;
+      var st;
+      if(doneN===5) st='done';
+      else if(S().settings.unlockAll||anyForced||prevDone) st=(doneN>0?'next':'open');
+      else st='locked';
+      if(doneN<5 && !S().settings.unlockAll) prevDone=false;
+      var levels='';
+      for(var lv=1;lv<=5;lv++){
+        var k='zy:'+p[0]+':'+lv;
+        var x=peek(k);
+        var lst=statusOf(k, true);
+        levels+='<div class="lv" style="padding:6px 0 6px 8px"><div class="meta"><b>第 '+lv+' 關 <span class="tag '+(done(k)?'done':(forced(k)?'open':(x.runs?'next':'locked')))+'">'+(done(k)?'🌟×'+x.stars:(x.runs?x.runs+'/3':tagOf(statusOf(k,true))))+'</span></b></div>'+
+          (done(k)?'':'<span class="toggle"><input type="checkbox" data-force="'+k+'"'+(forced(k)?' checked':'')+'></span>')+'</div>';
+      }
+      html+='<details class="planet-fold"'+(doneN>0&&doneN<5?' open':'')+'><summary class="lv" style="list-style:none"><div class="ic">'+p[2]+'</div><div class="meta"><b>'+p[0]+' '+p[1]+' <span class="tag '+st+'">'+tagOf(st)+'</span></b>'+
+        '<div class="bar"><i style="width:'+(doneN/5*100)+'%"></i></div><div class="muted">完成 '+doneN+' / 5 關</div></div></summary>'+levels+'</details>';
+    });
+    // mixes + boss
+    CUR.zy.filter(function(x){return x.key.indexOf('mix')>=0||x.key==='zy:boss';}).forEach(function(it){
+      var x=peek(it.key);
+      var st=statusOf(it.key, prevDone);
+      if(!done(it.key) && !S().settings.unlockAll && !forced(it.key)) prevDone=false;
+      html+='<div class="lv"><div class="ic">'+it.icon+'</div><div class="meta"><b>'+esc(it.title)+' <span class="tag '+st+'">'+tagOf(st)+'</span></b>'+
+        '<div class="muted">'+(x.stars?'🌟×'+x.stars: (x.runs?'闖關 '+x.runs+'/3':'尚未過關'))+'</div></div>'+
+        (done(it.key)?'':'<span class="toggle"><input type="checkbox" data-force="'+it.key+'"'+(forced(it.key)?' checked':'')+'></span>')+'</div>';
+    });
+    return html+'</div>';
+  }
+
+  function viewStars(){
+    var s=S();
+    var inner='<div class="card hero-stars"><div class="muted">存摺餘額</div><div class="n" id="bal">⭐ '+s.reward.bal+'</div>'+
+      '<div class="u">累計 '+s.reward.earned+' 顆・已兌換 '+s.reward.hist.length+' 次</div></div>'+
+      '<div class="card"><h2>加減星星</h2><p class="muted">每一次加減都會留下紀錄，律恩的 iPad 上網後會同步到存摺。</p>'+
+      '<div class="stepper"><button id="m5">−5</button><button id="m1">−</button><div class="val" id="adj">+1</div><button id="p1">＋</button><button id="p5">+5</button></div>'+
+      '<label class="field"><span>原因（會寫進紀錄）</span><input type="text" id="reason" placeholder="例如：週末獎勵、作業提早寫完"></label>'+
+      '<button class="btn gold" id="apply">寫入存摺</button></div>'+
+      '<div class="card"><h2>星星紀錄</h2>';
+    if(!s.starLog.length) inner+='<div class="empty">還沒有紀錄</div>';
+    else s.starLog.forEach(function(x){
+      inner+='<div class="log"><div class="delta '+(x.n>=0?'plus':'minus')+'">'+(x.n>=0?'+':'')+x.n+'</div>'+
+        '<div style="flex:1">'+esc(x.reason)+'<div class="when">'+esc(fmt(x.t))+'・'+esc(x.by)+'</div></div></div>';
+    });
+    inner+='</div>';
+    app.className='app';
+    app.innerHTML=shell(inner);
+    bindNav();
+    var adj=1;
+    function show(){ $('#adj').textContent=(adj>=0?'+':'')+adj; }
+    $('#m5').onclick=function(){adj-=5; if(adj===0)adj=-1; show();};
+    $('#m1').onclick=function(){adj-=1; if(adj===0)adj=-1; show();};
+    $('#p1').onclick=function(){adj+=1; if(adj===0)adj=1; show();};
+    $('#p5').onclick=function(){adj+=5; if(adj===0)adj=1; show();};
+    $('#apply').onclick=function(){
+      var reason=$('#reason').value.trim();
+      if(adj<0 && s.reward.bal+adj<0){toast('星星不能扣成負的');return;}
+      Store.addStars(adj, reason|| (adj>0?'爸爸加星':'爸爸扣星'));
+      toast((adj>0?'已加上 ':'已扣除 ')+Math.abs(adj)+' 顆星星');
+      go('stars');
+    };
+  }
+
+  function viewTheater(){
+    var s=S();
+    var inner='';
+    var left=Store.theaterLeft();
+    if(s.theater.active && left>0){
+      inner+='<div class="card" style="text-align:center"><h2>📺 放映室進行中</h2>'+
+        '<div class="timer-big" id="th-left">'+mmss(left)+'</div>'+
+        '<p class="muted">共 '+s.theater.totalMin+' 分鐘・將於 '+esc(fmtClock(s.theater.endAt))+' 結束（台北時間）</p>'+
+        '<button class="btn danger" id="end-th">立即結束放映</button></div>';
+    } else {
+      inner+='<div class="card"><h2>📺 遠端開放放映室</h2><p class="muted">不必等存滿星星。開放後，律恩的 iPad 連上網就會進入放映室並開始計時。時間到一樣會跳出提醒。</p>'+
+        '<div class="seg" id="mins">'+[10,15,20,30].map(function(n){return '<button data-m="'+n+'" class="'+(n===15?'on':'')+'">'+n+' 分</button>';}).join('')+'</div>'+
+        '<label class="field"><span>或輸入分鐘數（1–60）</span><input type="number" id="custom" min="1" max="60" placeholder="例如 15"></label>'+
+        '<button class="btn gold" id="open">開放放映室</button></div>';
+    }
+    inner+='<div class="card"><h2>說明</h2><ul class="muted" style="margin:0;padding-left:20px">'+
+      '<li>這不會改學習網站原本的星星兌換規則，只是爸爸可以另外遠端開啟或關閉。</li>'+
+      '<li>若網站正被暫停，要先恢復學習，放映室才會啟動。</li>'+
+      '<li>離線時，指令會在下次連線後才生效。</li></ul></div>';
+    app.className='app';
+    app.innerHTML=shell(inner);
+    bindNav();
+    var et=$('#end-th'); if(et) et.onclick=function(){Store.endTheater();toast('已結束放映室');go('theater');};
+    var mins=15;
+    app.querySelectorAll('#mins [data-m]').forEach(function(b){
+      b.onclick=function(){mins=+b.getAttribute('data-m'); $('#custom').value='';
+        app.querySelectorAll('#mins [data-m]').forEach(function(x){x.classList.toggle('on',x===b);});};
+    });
+    var op=$('#open');
+    if(op) op.onclick=function(){
+      if(S().settings.pause.on){toast('請先恢復學習網站');return;}
+      var c=$('#custom').value; var m=c?+c:mins;
+      if(!m||m<1||m>60){toast('請輸入 1 到 60 分鐘');return;}
+      Store.openTheater(m); toast('已開放放映室 '+m+' 分鐘'); go('theater');
+    };
+    if(s.theater.active) tickTheater();
+  }
+
+  function viewMore(){
+    var s=S();
+    var sch=s.settings.pause.schedule;
+    var inner='<div class="card"><h2>⏱ 每題作答時間</h2><p class="muted" style="margin:0 0 8px">與學習網站家長專區相同：題目唸完才開始算。輸入題（直式、聽寫）可以單獨加長。</p>'+
+      '<label class="field"><span>選擇題</span><select id="qsec">'+secOpts(s.settings.qsec)+'</select></label>'+
+      '<label class="field"><span>輸入題（數學、聽寫拼注音）</span><select id="isec">'+secOpts(s.settings.isec)+'</select></label></div>';
+
+    inner+='<div class="card"><h2>🎁 每日可兌換次數</h2>'+
+      '<label class="field"><span>每天最多兌換幾次（含哆啦A夢與其他獎勵）</span>'+
+      '<select id="cap">'+[0,1,2,3,4,5].map(function(n){return '<option value="'+n+'"'+(n===s.settings.cap?' selected':'')+'>'+(n===0?'不可兌換':n+' 次')+'</option>';}).join('')+'</select></label></div>';
+
+    inner+='<div class="card"><h2>🌙 休息時間</h2>'+
+      (s.settings.pause.on
+        ? '<div class="warnbox">目前已暫停。<button class="btn teal" id="resume">恢復學習</button></div>'
+        : '<button class="btn danger" id="pause">立即暫停學習網站</button>')+
+      '<h3>每天自動休息（台北時間）</h3>'+
+      '<div class="row" style="margin:8px 0"><div><b>每天固定時段暫停</b><div class="muted">例如 21:00 到隔天 07:00</div></div>'+
+      '<span class="toggle"><input type="checkbox" id="sch-on"'+(sch?' checked':'')+'></span></div>'+
+      '<div class="btn-row"><label class="field" style="flex:1"><span>開始</span><input type="text" id="sch-s" value="'+(sch?sch.start:'21:00')+'" placeholder="21:00"></label>'+
+      '<label class="field" style="flex:1"><span>結束</span><input type="text" id="sch-e" value="'+(sch?sch.end:'07:00')+'" placeholder="07:00"></label></div>'+
+      '<button class="btn ghost" id="sch-save">儲存休息時段</button></div>';
+
+    inner+='<div class="card"><h2>📱 綁定 iPad</h2><p class="muted">只有律恩的 iPad 會連到雲端上傳紀錄。你的其他手機維持各自本機存檔。</p>'+
+      '<button class="btn" data-go="pair">打開綁定與配對碼</button></div>';
+
+    inner+='<div class="card"><h2>🛡 整台 iPad 權限</h2><p class="muted">App 使用時間、安裝限制、遠端鎖定，要用蘋果內建的「家人共享＋螢幕使用時間」，這不是網頁做得到的。</p>'+
+      '<button class="btn ghost" data-go="guide">查看設定步驟</button></div>';
+
+    inner+='<div class="card"><h2>操作紀錄</h2><button class="btn ghost" data-go="log">查看全部紀錄</button></div>';
+
+    inner+='<div class="card"><h2>預覽工具</h2><p class="muted">把示範資料還原成一開始的樣子，不影響原本的學習網站，也不影響之後的互動版存檔。</p>'+
+      '<div class="btn-row"><button class="btn ghost" id="reset">還原示範資料</button><button class="btn ghost" id="logout">登出</button></div></div>';
+
+    app.className='app';
+    app.innerHTML=shell(inner);
+    bindNav();
+    $('#qsec').onchange=function(){Store.setTimer('qsec', this.value);toast('選擇題已更新');};
+    $('#isec').onchange=function(){Store.setTimer('isec', this.value);toast('輸入題已更新');};
+    $('#cap').onchange=function(){Store.setCap(this.value);toast('每日兌換次數已更新');};
+    var p=$('#pause'); if(p) p.onclick=confirmPause;
+    var r=$('#resume'); if(r) r.onclick=function(){Store.resume();toast('已恢復學習網站');go('more');};
+    $('#sch-save').onclick=function(){
+      var on=$('#sch-on').checked;
+      var a=$('#sch-s').value.trim(), b=$('#sch-e').value.trim();
+      if(on && (!/^\d{1,2}:\d{2}$/.test(a) || !/^\d{1,2}:\d{2}$/.test(b))){toast('請用 21:00 這種格式');return;}
+      Store.setSchedule(a,b,on); toast(on?'已儲存每天休息時段':'已關閉每天休息時段'); go('more');
+    };
+    app.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){go(b.getAttribute('data-go'));};});
+    $('#reset').onclick=function(){
+      modal('還原示範資料','<p>會清掉你在這個預覽網站裡做的測試操作，回到一開始的示範進度。原本的學習網站、之後的互動版，以及律恩的真實存檔都不會被碰到。</p>',
+        '<button class="btn danger" id="m-ok">確定還原</button><button class="btn ghost" id="m-no">取消</button>');
+      $('#m-ok').onclick=function(){closeModal();Store.reset();toast('已還原示範資料');go('home');};
+      $('#m-no').onclick=closeModal;
+    };
+    $('#logout').onclick=function(){Store.logout();pin='';go('login');};
+  }
+
+  function secOpts(v){
+    v=+v; return [0,4,5,6,8,10,12,15,20,30].map(function(n){
+      return '<option value="'+n+'"'+(n===v?' selected':'')+'>'+(n?n+' 秒':'不計時')+'</option>';
+    }).join('');
+  }
+
+  function viewPair(){
+    var s=S();
+    var inner='<div class="card"><h2>📱 綁定律恩的 iPad</h2>'+
+      '<p class="muted">原則：只有這一台會連上雲端、把進度上傳到爸爸的管理網站。A、B、C 其他手機完全不受影響，成績仍只存在各自裝置。</p>';
+    if(s.device.bound){
+      inner+='<div class="okbox"><b>目前已綁定：'+esc(s.device.name)+'</b><div class="muted">編號 '+esc(s.device.id)+'<br>綁定於 '+esc(fmt(s.device.pairedAt))+'<br>最後同步 '+esc(fmt(s.device.lastSeen))+'</div></div>'+
+        '<button class="btn danger" id="unpair">解除綁定</button>';
+    } else {
+      inner+='<div class="warnbox">目前沒有綁定任何裝置。</div>';
+    }
+    inner+='</div>';
+
+    var p=s.pairing;
+    inner+='<div class="card"><h2>一次性配對碼</h2><p class="muted">在<strong>新的互動版</strong>（律恩的 iPad）「連到爸爸管理」畫面輸入這組碼。10 分鐘內有效，用過就失效。原本的學習網站不會加這個功能。</p>';
+    if(p && new Date(p.exp)>Date.now()){
+      inner+='<div class="code-box">'+esc(p.code)+'</div>'+
+        '<p class="muted" style="text-align:center">有效至 '+esc(fmtClock(p.exp))+'（台北時間）</p>'+
+        '<button class="btn ghost" id="sim">（預覽）模擬 iPad 已輸入這組碼</button>';
+    } else {
+      inner+='<button class="btn gold" id="gen">產生新的配對碼</button>';
+    }
+    inner+='</div>';
+
+    inner+='<div class="card"><h2>之後怎麼接到練習網站</h2><ol class="muted" style="padding-left:20px">'+
+      '<li>原本的學習網站（zhuyin-space）完全保留、不再修改。</li>'+
+      '<li>新的互動版另開網址。只在互動版加上「律恩登入／配對」：在 iPad 輸入一次配對碼即可，之後打開會自動連上，不必每次登入，也不用讓小孩記密碼。</li>'+
+      '<li>連線時，互動版會上傳進度與星星，並套用你在這個管理網站改的設定（秒數、暫停、關卡、放映室）。</li>'+
+      '<li>離線時照常練習，等到有網路再同步。</li></ol>'+
+      '<p class="muted">要等新的互動版做好後再接上。本預覽不會改原本的學習網站。</p></div>';
+
+    app.className='app';
+    app.innerHTML=shell(inner);
+    bindNav();
+    var g=$('#gen'); if(g) g.onclick=function(){Store.newPairCode();toast('已產生配對碼');go('pair');};
+    var u=$('#unpair'); if(u) u.onclick=function(){
+      modal('解除綁定','<p>解除後，這台 iPad 不再上傳紀錄，管理網站也無法再遠端改它的設定。其他裝置本來就不受影響。</p>',
+        '<button class="btn danger" id="m-ok">確定解除</button><button class="btn ghost" id="m-no">取消</button>');
+      $('#m-ok').onclick=function(){closeModal();Store.unpair();toast('已解除綁定');go('pair');};
+      $('#m-no').onclick=closeModal;
+    };
+    var sim=$('#sim'); if(sim) sim.onclick=function(){Store.simulatePair();toast('已模擬完成配對');go('pair');};
+  }
+
+  function viewLog(){
+    var s=S();
+    var inner='<div class="card"><h2>操作紀錄</h2><p class="muted">爸爸在管理網站做的變更都會列在這裡。</p>';
+    if(!s.audit.length) inner+='<div class="empty">尚無紀錄</div>';
+    else s.audit.forEach(function(a){
+      inner+='<div class="log"><div style="flex:1">'+esc(a.text)+'<div class="when">'+esc(fmt(a.t))+'・'+esc(a.by)+'</div></div></div>';
+    });
+    inner+='</div>';
+    app.className='app';
+    app.innerHTML=shell(inner);
+    bindNav();
+  }
+
+  function viewGuide(){
+    var inner='<div class="card guide"><h2>🛡 整台 iPad 的權限（蘋果內建）</h2>'+
+      '<p>這個管理網站只能管「新互動版裡」的練習、星星和放映室。若要限制安裝 App、YouTube 使用時間、或在睡覺時鎖住整台平板，請用蘋果的「家人共享」＋「螢幕使用時間」。以下依 <a href="https://support.apple.com/zh-tw/108806" target="_blank" rel="noopener">Apple 支援（2026 年 10 月更新，適用 iPadOS 27）</a> 整理。</p>'+
+      '<h3>一、先設定家人共享</h3>'+
+      '<ol><li>在你自己的 iPhone 打開「設定」，點你的名字，再點「家人共享」。</li>'+
+      '<li>為律恩建立「兒童帳號」（他自己的 Apple 帳號，不要共用你的）。</li>'+
+      '<li>用這個兒童帳號登入他的 iPad。全家人裝置盡量更新到最新系統，設定才會同步。</li></ol>'+
+      '<h3>二、在你的 iPhone 遠端管理</h3>'+
+      '<ol><li>設定 → 家人共享 → 點律恩的名字 →「螢幕使用時間」，依指示開啟分級保護控制。</li>'+
+      '<li>「密碼與管理」→「鎖定螢幕使用時間設定」，設定一組 4 位數密碼。建議<b>不要跟練習網站家長密碼 1205 用同一組</b>，以免被猜到。</li>'+
+      '<li>「螢幕使用時間排程」：可設睡覺時段（例如 21:00 後只能用允許的 App）。</li>'+
+      '<li>「使用時限」：可限制娛樂、影片類 App 每天能用多久。</li>'+
+      '<li>「App 與網站」：可開啟「購買前詢問」，律恩要下載 App 會先問你；也可封鎖特定 App 或網站。</li></ol>'+
+      '<h3>三、若暫時還沒做家人共享</h3>'+
+      '<p class="muted">也可以直接在律恩的 iPad：設定 → 螢幕使用時間，開啟後設定密碼。這樣能在平板上限制，但你就無法用自己的 iPhone 遠端改設定，密碼也比較容易被看到。建議還是走家人共享。</p>'+
+      '<p class="muted">詳細步驟以蘋果頁面為準：<br><a href="https://support.apple.com/zh-tw/108806" target="_blank" rel="noopener">管理孩子的 iPhone 或 iPad</a><br>'+
+      '<a href="https://support.apple.com/zh-tw/126533" target="_blank" rel="noopener">設定螢幕使用時間密碼</a></p>'+
+      '</div>';
+    app.className='app';
+    app.innerHTML=shell(inner);
+    bindNav();
+  }
+
+  function bindNav(){
+    document.querySelectorAll('.nav [data-tab]').forEach(function(b){
+      b.onclick=function(){go(b.getAttribute('data-tab'));};
+    });
+  }
+
+  function go(name){
+    tab=name||'home';
+    closeModal();
+    if(tab==='login' || !S().authed){ viewLogin(); history.replaceState(null,'', location.pathname + location.search + '#login'); return; }
+    var map={home:viewHome,progress:viewProgress,stars:viewStars,theater:viewTheater,more:viewMore,pair:viewPair,log:viewLog,guide:viewGuide};
+    (map[tab]||viewHome)();
+    history.replaceState(null,'', location.pathname + location.search + '#'+tab);
+    window.scrollTo(0,0);
+  }
+
+  function boot(){
+    var shot= /(?:[?&#]shot=)([a-z]+)/.exec(location.href);
+    var h=(location.hash||'').replace('#','');
+    if(shot){
+      Store.get().authed=true;
+      var id=shot[1];
+      if(id==='paused'){ Store.pauseNow(); tab='home'; go('home'); return; }
+      if(id==='theateron'){ Store.openTheater(15); tab='theater'; go('theater'); return; }
+      if(id==='paircode'){ if(!Store.get().pairing) Store.newPairCode(); tab='pair'; go('pair'); return; }
+      tab=id; go(tab); return;
+    }
+    if(h && h!=='login'){
+      // 截圖或深連結：若帶 demo=1 則自動登入
+      if(/[?&]demo=1/.test(location.search)) S().authed=true;
+    }
+    if(h==='login') { Store.get().authed=false; go('login'); return; }
+    tab=h||'home';
+    go(S().authed?tab:'login');
+  }
+
+  window.AdminApp={go:go,toast:toast};
+  document.addEventListener('DOMContentLoaded', boot);
+})();

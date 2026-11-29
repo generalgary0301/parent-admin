@@ -1,0 +1,58 @@
+/* 與學習網站目前課程結構對齊（只讀對照，不修改學習網站） */
+window.CUR = (function(){
+  var planets = [
+    ['ㄓ','蜘蛛星','🕷️'],['ㄗ','自己星','🙋'],['ㄔ','吃飯星','🍚'],['ㄘ','刺蝟星','🦔'],
+    ['ㄕ','獅子星','🦁'],['ㄙ','松鼠星','🐿️'],['ㄣ','大門星','🚪'],['ㄥ','燈籠星','🏮'],
+    ['ㄢ','雞蛋星','🥚'],['ㄤ','糖果星','🍬'],['ㄟ','飛機星','✈️'],['ㄝ','蝴蝶星','🦋'],
+    ['ㄡ','狗狗星','🐶'],['ㄛ','菠蘿星','🍍']
+  ];
+  var mixes = [
+    ['ㄓㄗ','ㄓ VS ㄗ 雙子星','🪐'],['ㄔㄘ','ㄔ VS ㄘ 雙子星','🪐'],['ㄕㄙ','ㄕ VS ㄙ 雙子星','🪐'],
+    ['ㄣㄥ','ㄣ VS ㄥ 雙子星','🪐'],['ㄢㄤ','ㄢ VS ㄤ 雙子星','🪐'],['ㄟㄝ','ㄟ VS ㄝ 雙子星','🪐'],
+    ['ㄡㄛ','ㄡ VS ㄛ 雙子星','🪐']
+  ];
+  var zyLevels = [];
+  planets.forEach(function(p){
+    for(var i=1;i<=5;i++) zyLevels.push({key:'zy:'+p[0]+':'+i, title:p[0]+' '+p[1]+' 第 '+i+' 關', icon:p[2], planet:p[0]});
+  });
+  mixes.forEach(function(m){ zyLevels.push({key:'zy:mix:'+m[0], title:m[1], icon:m[2]}); });
+  zyLevels.push({key:'zy:boss', title:'最終測試：聽音寫注音', icon:'👾'});
+
+  var rads = [
+    {key:'rad:body', title:'🧒 身體星球挑戰', icon:'🧒'},
+    {key:'rad:nature', title:'🌿 大自然星球挑戰', icon:'🌿'},
+    {key:'rad:animal', title:'🐾 動物星球挑戰', icon:'🐾'},
+    {key:'rad:life', title:'🏠 生活星球挑戰', icon:'🏠'},
+    {key:'rad:test', title:'部首大考驗', icon:'🏆'}
+  ];
+
+  var lessons = [
+    ['L_add','加法是「合起來」','🎬'],['L_ten','合十：幾和幾是 10','🎬'],
+    ['L_make10','湊十法（進位加法）','🎬'],['L_blkadd','位值積木：二位數加法（進位）','🎬'],
+    ['L_coladd','直式加法（二次進位）','🎬'],['L_sub','減法是「拿走」','🎬'],
+    ['L_break10','破十法（退位減法）','🎬'],['L_blksub','位值積木：二位數減法（退位）','🎬'],
+    ['L_colsub','直式減法（退位）','🎬']
+  ].map(function(x){return {key:'L:'+x[0], title:x[1], icon:x[2], kind:'lesson'};});
+
+  var camps = [
+    ['c1','湊十進位（20 以內）'],['c2','二位數加法進位（積木）'],['c3','直式加法：二次進位'],
+    ['c4','破十退位（20 以內）'],['c5','二位數減法退位（積木）'],['c6','直式減法：一次退位']
+  ].map(function(x){return {key:'camp:'+x[0], title:'特訓：'+x[1], icon:'🏋️'};});
+
+  var mental = [
+    ['m1','十以內的加法'],['m2','合十：幾和幾是 10'],['m3','十以內的減法'],
+    ['m4','加 10、減 10、十幾'],['m5','進位加法（湊十法）'],['m6','退位減法（破十法）'],
+    ['m7','整十數加減'],['m8','二位數加減一位數（進位、退位）'],['m9','二位數加法（進位）'],
+    ['m10','二位數減法（退位）'],['m11','直式加法（三位數、二次進位）'],
+    ['m12','直式減法（三位數、一次退位）'],['m13','進位退位大挑戰（混合）']
+  ].map(function(x){return {key:'math:'+x[0], title:'心算：'+x[1], icon:'🧠'};});
+
+  return {
+    strokeTotal:37,
+    planets:planets,
+    zy:zyLevels,
+    rad:rads,
+    math:lessons.concat(camps, mental),
+    lessons:lessons, camps:camps, mental:mental
+  };
+})();
