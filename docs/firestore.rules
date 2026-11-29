@@ -1,0 +1,84 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function familyPath() {
+      return /databases/$(database)/documents/families/main;
+    }
+    function familyExists() {
+      return exists(familyPath());
+    }
+    function family() {
+      return get(familyPath()).data;
+    }
+    function isParent() {
+      return signedIn() && familyExists() && request.auth.uid == family().parentUid;
+    }
+    function isKid() {
+      return signedIn() && familyExists()
+        && family().kidUid is string
+        && request.auth.uid == family().kidUid;
+    }
+
+    // 單一家庭文件。第一次 Google 登入的人成為爸爸（owner），之後不可改 parentUid。
+    match /families/main {
+      allow create: if signedIn()
+        && !familyExists()
+        && request.resource.data.parentUid == request.auth.uid
+        && request.resource.data.childName is string
+        && request.resource.data.kidEmail is string
+        && (!('kidUid' in request.resource.data) || request.resource.data.kidUid == null);
+
+      allow read: if isParent() || isKid();
+
+      allow update: if isParent()
+        && request.resource.data.parentUid == resource.data.parentUid
+        && request.resource.data.kidEmail == resource.data.kidEmail;
+
+      allow delete: if false;
+
+      match /meta/{docId} {
+        // settings、commands：爸爸寫，律恩讀；律恩只能改「已套用」標記
+        allow read: if isParent() || isKid();
+
+        allow create, delete: if isParent();
+
+        allow update: if isParent()
+          || (isKid()
+              && docId == 'commands'
+              && request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['applied', 'theaterConsumedAt', 'starApplied']));
+      }
+
+      match /progress/{docId} {
+        allow read: if isParent() || isKid();
+        allow write: if (isParent() || isKid())
+          && docId == 'current';
+      }
+
+      match /sessions/{sid} {
+        allow read: if isParent() || isKid();
+        allow create: if isKid()
+          && request.resource.data.by == '律恩'
+          && request.resource.data.keys().hasAny(['t', 'questions']);
+        allow update, delete: if isParent();
+      }
+
+      match /audit/{aid} {
+        allow read: if isParent() || isKid();
+        allow create: if isParent() || isKid();
+        allow update, delete: if isParent();
+      }
+
+      match /conflict/{cid} {
+        allow read, write: if isParent() || isKid();
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

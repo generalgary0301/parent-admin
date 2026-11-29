@@ -78,7 +78,7 @@
       : th ? '<span class="pill" style="color:var(--gold);background:rgba(255,209,102,.14)"><i class="dot"></i>放映中</span>'
       : online ? '<span class="pill on"><i class="dot"></i>iPad 在線</span>'
       : '<span class="pill">離線・'+esc(fmt(s.device.lastSeen))+'</span>';
-    return '<div class="demo-banner">預覽版・示範資料（不是律恩的真實進度）・獨立管理網站，不與練習網站重疊</div>'+
+    return '<div class="demo-banner">爸爸遠端管理・連到真實雲端（不是練習網站）</div>'+
       '<header class="top"><div class="brand"><div class="logo">👨‍👦</div><div><h1>爸爸遠端管理</h1><p>律恩的太空學習基地</p></div></div>'+status+'</header>'+
       '<div class="wrap">'+inner+'</div>'+
       (hideNav?'':'<nav class="nav">'+
@@ -88,42 +88,26 @@
   }
   function navBtn(id,e,l){return '<button data-tab="'+id+'" class="'+(tab===id?'on':'')+'"><span class="e">'+e+'</span>'+l+'</button>';}
 
+
   function viewLogin(){
     app.className='app login-mode';
+    var err=S().bootError||'';
     app.innerHTML='<div class="login">'+
-      '<div class="demo-banner">預覽版・示範資料・獨立的爸爸管理網站</div>'+
+      '<div class="demo-banner">獨立的爸爸管理網站・請用小吉的 Google 帳號登入</div>'+
       '<div class="hero"><div class="logo">👨‍👦</div><h1>爸爸遠端管理</h1>'+
-      '<p class="sub">在自己的手機查看律恩 iPad 的學習進度，並遠端調整設定。<br>正式啟用後會改用爸爸的 Google 帳號登入。</p></div>'+
-      '<p class="muted" style="text-align:center">預覽密碼：1205（與目前家長密碼相同）</p>'+
-      '<div class="pin-dots" id="dots"></div><div class="feedback" id="fb"></div>'+
-      '<div class="keys">'+['1','2','3','4','5','6','7','8','9','清除','0','⌫'].map(function(k){
-        return '<button class="'+(k==='清除'||k==='⌫'?'fn':'')+'" data-k="'+k+'">'+k+'</button>';
-      }).join('')+'</div>'+
-      '<p class="muted" style="text-align:center;margin-top:28px">學習網站仍是原本網址，首頁會加上互動區。<br>這裡是獨立的爸爸管理網站，只管理、不練習。</p></div>';
-    drawDots();
-    app.querySelectorAll('[data-k]').forEach(function(b){
-      b.onclick=function(){key(b.getAttribute('data-k'));};
-    });
+      '<p class="sub">用 Google 登入後，可以查看律恩的練習紀錄，並遠端調整設定。<br>第一次成功登入的 Google 帳號會綁定為「爸爸」，之後只有這個帳號能進來。</p></div>'+
+      (err?'<div class="warnbox">'+esc(err)+'</div>':'')+
+      '<button class="btn gold" id="btn-google" style="max-width:320px;margin:16px auto;display:flex">用 Google 帳號登入</button>'+
+      '<p class="muted" style="text-align:center;margin-top:28px">學習網站仍是原本網址（含首頁互動區）。<br>這裡只管理、不練習。</p></div>';
+    document.getElementById('btn-google').onclick=function(){
+      var b=document.getElementById('btn-google');b.disabled=true;b.textContent='正在登入…';
+      Store.loginGoogle().then(function(){ /* onChange will re-render */ }).catch(function(){
+        b.disabled=false;b.textContent='用 Google 帳號登入';
+        go('login');
+      });
+    };
   }
-  function drawDots(){
-    var d=$('#dots'); if(!d)return;
-    d.innerHTML=[0,1,2,3].map(function(i){return '<i class="'+(i<pin.length?'on':'')+'"></i>';}).join('');
-  }
-  function key(k){
-    var fb=$('#fb'); if(fb) fb.textContent='';
-    if(k==='清除'){pin='';drawDots();return;}
-    if(k==='⌫'){pin=pin.slice(0,-1);drawDots();return;}
-    if(pin.length>=4) return;
-    pin+=k; drawDots();
-    if(pin.length===4){
-      if(Store.login(pin)){pin=''; go(tab==='login'?'home':tab);}
-      else{
-        if(fb) fb.textContent='密碼不對，再試一次';
-        var box=$('.keys'); if(box){box.classList.add('shake'); setTimeout(function(){box.classList.remove('shake');},400);}
-        pin=''; setTimeout(drawDots,250);
-      }
-    }
-  }
+
 
   function viewHome(){
     var s=S();
@@ -139,13 +123,15 @@
     var thLeft=Store.theaterLeft();
     var inner='';
 
-    if(!s.device.bound){
-      inner+='<div class="card warnbox"><b>還沒有綁定律恩的 iPad</b><p class="muted" style="margin:6px 0 0">綁定後，這台 iPad 會在練習時上傳紀錄，其他手機仍只保存在自己裝置裡。</p>'+
-        '<button class="btn gold" id="go-pair">產生配對碼</button></div>';
-    }
+    if(s.bootError){inner+='<div class="card warnbox"><b>連線提醒</b><p class="muted" style="margin:6px 0 0">'+esc(s.bootError)+'</p></div>';}
+    if(s.conflict){inner+='<div class="card warnbox"><b>⚠️ 進度不一致，請爸爸選擇</b><p class="muted">這台裝置 ⭐'+(s.conflict.local&&s.conflict.local.bal)+'，帳號 ⭐'+(s.conflict.cloud&&s.conflict.cloud.bal)+'。請選要用哪一份，不要讓系統自己覆蓋。</p>'+
+      '<div class="btn-row"><button class="btn gold" id="cf-local">用裝置的進度</button><button class="btn teal" id="cf-cloud">用帳號的進度</button></div></div>';}
+    if(!s.child||!s.child.kidReady){inner+='<div class="card warnbox"><b>還沒設定律恩的登入密碼</b><p class="muted" style="margin:6px 0 0">律恩要在學習網站點頭像、輸入 6 位數字才能把紀錄傳到這裡。請先設定。</p><button class="btn gold" id="go-pin">設定律恩的登入密碼</button></div>';}
+
+
 
     if(pause){
-      inner+='<div class="card warnbox"><b>🌙 學習網站目前已暫停</b><p class="muted" style="margin:6px 0 0">律恩的 iPad 連上網後會看到休息畫面，無法繼續練習或放映。</p>'+
+      inner+='<div class="card warnbox"><b>🌙 學習網站目前已暫停</b><p class="muted" style="margin:6px 0 0">律恩已登入的裝置連上網後會看到休息畫面，無法繼續練習或放映。</p>'+
         '<button class="btn teal" id="resume">恢復學習</button></div>';
     }
     if(s.theater.active && thLeft>0){
@@ -195,6 +181,10 @@
     var et=$('#end-th'); if(et) et.onclick=function(){Store.endTheater();toast('已結束放映室');go('home');};
     app.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){go(b.getAttribute('data-go'));};});
     if(s.theater.active) tickTheater();
+
+    var gp2=$('#go-pin'); if(gp2) gp2.onclick=function(){go('pair');};
+    var cl=$('#cf-local'); if(cl) cl.onclick=function(){Store.resolveConflict(true).then(function(){toast('已選擇用裝置進度；請律恩再開一次學習網站');go('home');});};
+    var cc=$('#cf-cloud'); if(cc) cc.onclick=function(){Store.resolveConflict(false).then(function(){toast('已選擇用帳號進度');go('home');});};
   }
 
   function tickTheater(){
@@ -384,16 +374,16 @@
       '<label class="field" style="flex:1"><span>結束</span><input type="text" id="sch-e" value="'+(sch?sch.end:'07:00')+'" placeholder="07:00"></label></div>'+
       '<button class="btn ghost" id="sch-save">儲存休息時段</button></div>';
 
-    inner+='<div class="card"><h2>📱 綁定 iPad</h2><p class="muted">只有律恩的 iPad 會連到雲端上傳紀錄。你的其他手機維持各自本機存檔。</p>'+
-      '<button class="btn" data-go="pair">打開綁定與配對碼</button></div>';
+    inner+='<div class="card"><h2>👦 律恩的登入</h2><p class="muted">設 6 位數字密碼。未登入的裝置仍只把進度存在本機，不會寫進律恩帳號。</p>'+
+      '<button class="btn" data-go="pair">管理律恩的登入密碼</button></div>';
 
     inner+='<div class="card"><h2>🛡 整台 iPad 權限</h2><p class="muted">App 使用時間、安裝限制、遠端鎖定，要用蘋果內建的「家人共享＋螢幕使用時間」，這不是網頁做得到的。</p>'+
       '<button class="btn ghost" data-go="guide">查看設定步驟</button></div>';
 
-    inner+='<div class="card"><h2>操作紀錄</h2><button class="btn ghost" data-go="log">查看全部紀錄</button></div>';
+    inner+='<div class="card"><h2>練習與操作紀錄</h2><div class="btn-row"><button class="btn" data-go="sessions">練習題紀錄</button><button class="btn ghost" data-go="log">爸爸的操作紀錄</button></div></div>';
 
-    inner+='<div class="card"><h2>預覽工具</h2><p class="muted">把示範資料還原成一開始的樣子，不影響學習網站上律恩的真實存檔。</p>'+
-      '<div class="btn-row"><button class="btn ghost" id="reset">還原示範資料</button><button class="btn ghost" id="logout">登出</button></div></div>';
+    inner+='<div class="card"><h2>帳號</h2><p class="muted">這裡顯示的是雲端真實資料。登出不會刪除律恩的紀錄。</p>'+
+      '<div class="btn-row"><button class="btn ghost" id="logout">登出</button></div></div>';
 
     app.className='app';
     app.innerHTML=shell(inner);
@@ -410,7 +400,7 @@
       Store.setSchedule(a,b,on); toast(on?'已儲存每天休息時段':'已關閉每天休息時段'); go('more');
     };
     app.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){go(b.getAttribute('data-go'));};});
-    $('#reset').onclick=function(){
+    var _rs=$('#reset'); if(_rs)_rs.onclick=function(){
       modal('還原示範資料','<p>會清掉你在這個預覽網站裡做的測試操作，回到一開始的示範進度。學習網站和律恩的真實存檔都不會被碰到。</p>',
         '<button class="btn danger" id="m-ok">確定還原</button><button class="btn ghost" id="m-no">取消</button>');
       $('#m-ok').onclick=function(){closeModal();Store.reset();toast('已還原示範資料');go('home');};
@@ -425,48 +415,68 @@
     }).join('');
   }
 
+
   function viewPair(){
     var s=S();
-    var inner='<div class="card"><h2>📱 綁定律恩的 iPad</h2>'+
-      '<p class="muted">原則：只有這一台會連上雲端、把進度上傳到爸爸的管理網站。A、B、C 其他手機完全不受影響，成績仍只存在各自裝置。</p>';
-    if(s.device.bound){
-      inner+='<div class="okbox"><b>目前已綁定：'+esc(s.device.name)+'</b><div class="muted">編號 '+esc(s.device.id)+'<br>綁定於 '+esc(fmt(s.device.pairedAt))+'<br>最後同步 '+esc(fmt(s.device.lastSeen))+'</div></div>'+
-        '<button class="btn danger" id="unpair">解除綁定</button>';
-    } else {
-      inner+='<div class="warnbox">目前沒有綁定任何裝置。</div>';
+    var inner='<div class="card"><h2>👦 律恩的登入帳號</h2>'+
+      '<p class="muted">管理者是「爸爸」（這個 Google 帳號），使用者是「律恩」。律恩在學習網站點自己的頭像，輸入 6 位數字密碼即可登入；任何裝置都能用，不必綁定某一台 iPad。未登入時，學習網站照舊只存在該裝置。</p>';
+    if(s.child&&s.child.kidReady){
+      inner+='<div class="okbox"><b>律恩的登入已設定</b><div class="muted">學習網站右上角會出現「👦 登入」。第一次在某台裝置登入時，若那台已有進度，會一次匯入帳號；若和雲端不一樣，會請你選擇，不會默默覆蓋。</div></div>';
+      inner+='<h3>變更密碼</h3><label class="field"><span>目前的 6 位密碼</span><input type="password" id="old-pin" inputmode="numeric" maxlength="6"></label>'+
+        '<label class="field"><span>新的 6 位密碼</span><input type="password" id="new-pin" inputmode="numeric" maxlength="6"></label>'+
+        '<button class="btn" id="chg-pin">更新密碼</button>';
+    }else{
+      inner+='<div class="warnbox">還沒設定律恩的登入密碼。請先在 Firebase 控制台啟用「電子郵件／密碼」，再在這裡設定。</div>'+
+        '<label class="field"><span>6 位數字密碼（不要用 1205 或生日）</span><input type="password" id="new-pin" inputmode="numeric" maxlength="6" placeholder="例如 583147"></label>'+
+        '<label class="field"><span>再輸入一次</span><input type="password" id="new-pin2" inputmode="numeric" maxlength="6"></label>'+
+        '<button class="btn gold" id="set-pin">設定律恩的登入密碼</button>';
     }
-    inner+='</div>';
-
-    var p=s.pairing;
-    inner+='<div class="card"><h2>一次性配對碼</h2><p class="muted">在<strong>學習網站</strong>（律恩的 iPad）「用律恩的帳號連到爸爸管理」畫面輸入這組碼。10 分鐘內有效，用過就失效。第一次連上時，會把這台 iPad 既有的進度一次匯入帳號，不會清掉星星。</p>';
-    if(p && new Date(p.exp)>Date.now()){
-      inner+='<div class="code-box">'+esc(p.code)+'</div>'+
-        '<p class="muted" style="text-align:center">有效至 '+esc(fmtClock(p.exp))+'（台北時間）</p>'+
-        '<button class="btn ghost" id="sim">（預覽）模擬 iPad 已輸入這組碼</button>';
-    } else {
-      inner+='<button class="btn gold" id="gen">產生新的配對碼</button>';
-    }
-    inner+='</div>';
-
-    inner+='<div class="card"><h2>之後怎麼接到學習網站</h2><ol class="muted" style="padding-left:20px">'+
-      '<li>整體只有兩個網址：學習網站（含首頁「🎮 互動區」）＋這個爸爸管理網站。</li>'+
-      '<li>在學習網站加上「律恩帳號登入／配對」：在 iPad 輸入一次配對碼即可，之後打開會自動連上，不必每次登入，也不用讓小孩記密碼。</li>'+
-      '<li>第一次連上時，會把這台 iPad 目前的進度（星星、闖關）一次匯入律恩的帳號，不會從頭算。</li>'+
-      '<li>未登入時，學習網站照舊能練，進度只存在該裝置。</li>'+
-      '<li>連線後會上傳國語、數學、互動區的紀錄，並套用你在這裡改的設定（秒數、暫停、關卡、放映室）。離線照常練習，有網路再同步。</li></ol>'+
-      '<p class="muted">要等學習網站首頁的互動區穩定後再接上。本預覽不會改學習網站的存檔。</p></div>';
-
+    inner+='<p class="muted" id="pin-fb"></p></div>';
+    inner+='<div class="card"><h2>律恩要怎麼登入</h2><ol class="muted" style="padding-left:20px">'+
+      '<li>打開學習網站（原來的網址，首頁也有互動區）。</li>'+
+      '<li>點右上角「👦 登入」，再點頭像，輸入你設的 6 位數字。</li>'+
+      '<li>登入後，國語、數學、互動區的練習都會傳到這裡。沒網路時照常練，有網路再同步。</li>'+
+      '<li>沒登入的裝置（例如你自己的手機）仍然只把進度存在那台，不會寫進律恩的帳號。</li></ol></div>';
     app.className='app';
     app.innerHTML=shell(inner);
     bindNav();
-    var g=$('#gen'); if(g) g.onclick=function(){Store.newPairCode();toast('已產生配對碼');go('pair');};
-    var u=$('#unpair'); if(u) u.onclick=function(){
-      modal('解除綁定','<p>解除後，這台 iPad 不再上傳紀錄，管理網站也無法再遠端改它的設定。其他裝置本來就不受影響。</p>',
-        '<button class="btn danger" id="m-ok">確定解除</button><button class="btn ghost" id="m-no">取消</button>');
-      $('#m-ok').onclick=function(){closeModal();Store.unpair();toast('已解除綁定');go('pair');};
-      $('#m-no').onclick=closeModal;
+    var fb=$('#pin-fb');
+    var set=$('#set-pin');
+    if(set)set.onclick=function(){
+      var a=$('#new-pin').value.trim(), b=$('#new-pin2').value.trim();
+      if(a!==b){toast('兩次輸入不一樣');return;}
+      set.disabled=true;
+      Store.setKidPin(a).then(function(){toast('已設定律恩的登入密碼');go('pair');})
+        .catch(function(e){set.disabled=false;toast(e.message||'設定失敗');if(fb)fb.textContent=e.message||'';});
     };
-    var sim=$('#sim'); if(sim) sim.onclick=function(){Store.simulatePair();toast('已模擬完成配對');go('pair');};
+    var ch=$('#chg-pin');
+    if(ch)ch.onclick=function(){
+      ch.disabled=true;
+      Store.changeKidPin($('#old-pin').value.trim(),$('#new-pin').value.trim()).then(function(){toast('密碼已更新');go('pair');})
+        .catch(function(e){ch.disabled=false;toast(e.message||'更新失敗');if(fb)fb.textContent=e.message||'';});
+    };
+  }
+
+  function viewSessions(){
+    var s=S();
+    var inner='<div class="card"><h2>練習紀錄</h2><p class="muted">律恩登入後，每次練習的時間、每一題對錯與耗時會出現在這裡。</p>';
+    if(!s.sessions||!s.sessions.length) inner+='<div class="empty">還沒有上傳的練習紀錄</div>';
+    else s.sessions.forEach(function(se){
+      var n=(se.questions||[]).length, ok=(se.questions||[]).filter(function(q){return q.ok;}).length;
+      var dur=se.durationMs?Math.round(se.durationMs/1000)+' 秒':'';
+      inner+='<div class="card" style="background:var(--card2)"><b>'+esc(se.title||se.area||'練習')+'</b>'+
+        '<div class="muted">'+esc(fmt(se.t))+(se.area?'・'+esc(se.area):'')+(dur?'・'+dur:'')+'・答對 '+ok+' / '+n+'</div>';
+      (se.questions||[]).slice(0,20).forEach(function(q){
+        inner+='<div class="log"><div class="delta '+(q.ok?'plus':'minus')+'">'+(q.timeout?'⏰':(q.ok?'✓':'✗'))+'</div>'+
+          '<div style="flex:1">'+esc(q.prompt||'')+' → '+esc(q.answer||'')+(q.expected?'（正解 '+esc(q.expected)+'）':'')+
+          '<div class="when">'+(q.ms?q.ms+' 毫秒':'')+(q.retried?'・再試':'')+'</div></div></div>';
+      });
+      inner+='</div>';
+    });
+    inner+='</div>';
+    app.className='app';
+    app.innerHTML=shell(inner);
+    bindNav();
   }
 
   function viewLog(){
@@ -515,30 +525,23 @@
     tab=name||'home';
     closeModal();
     if(tab==='login' || !S().authed){ viewLogin(); history.replaceState(null,'', location.pathname + location.search + '#login'); return; }
-    var map={home:viewHome,progress:viewProgress,stars:viewStars,theater:viewTheater,more:viewMore,pair:viewPair,log:viewLog,guide:viewGuide};
+    var map={home:viewHome,progress:viewProgress,stars:viewStars,theater:viewTheater,more:viewMore,pair:viewPair,log:viewLog,guide:viewGuide,sessions:viewSessions};
     (map[tab]||viewHome)();
     history.replaceState(null,'', location.pathname + location.search + '#'+tab);
     window.scrollTo(0,0);
   }
 
   function boot(){
-    var shot= /(?:[?&#]shot=)([a-z]+)/.exec(location.href);
-    var h=(location.hash||'').replace('#','');
-    if(shot){
-      Store.get().authed=true;
-      var id=shot[1];
-      if(id==='paused'){ Store.pauseNow(); tab='home'; go('home'); return; }
-      if(id==='theateron'){ Store.openTheater(15); tab='theater'; go('theater'); return; }
-      if(id==='paircode'){ if(!Store.get().pairing) Store.newPairCode(); tab='pair'; go('pair'); return; }
-      tab=id; go(tab); return;
-    }
-    if(h && h!=='login'){
-      // 截圖或深連結：若帶 demo=1 則自動登入
-      if(/[?&]demo=1/.test(location.search)) S().authed=true;
-    }
-    if(h==='login') { Store.get().authed=false; go('login'); return; }
-    tab=h||'home';
+    var h=(location.hash||'').replace('#','')||'home';
+    if(h==='login') h='home';
+    tab=h;
     go(S().authed?tab:'login');
+    if(Store.onChange)Store.onChange(function(){
+      var ae=document.activeElement;
+      if(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.tagName==='SELECT'))return;
+      if(S().authed){ if(tab==='login') tab='home'; go(tab); }
+      else go('login');
+    });
   }
 
   window.AdminApp={go:go,toast:toast};
