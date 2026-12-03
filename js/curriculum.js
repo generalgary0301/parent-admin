@@ -13,10 +13,13 @@ window.CUR = (function(){
   ];
   var zyLevels = [];
   planets.forEach(function(p){
-    for(var i=1;i<=5;i++) zyLevels.push({key:'zy:'+p[0]+':'+i, title:p[0]+' '+p[1]+' 第 '+i+' 關', icon:p[2], planet:p[0]});
+    for(var i=0;i<5;i++) zyLevels.push({key:'zy:'+p[0]+':'+i, title:p[0]+' '+p[1]+' 第 '+(i+1)+' 關', icon:p[2], planet:p[0]}); // 學習網站的關卡 key 從 0 開始
   });
   mixes.forEach(function(m){ zyLevels.push({key:'zy:mix:'+m[0], title:m[1], icon:m[2]}); });
   zyLevels.push({key:'zy:boss', title:'最終測試：聽音寫注音', icon:'👾'});
+  // 加碼：國三進階 ㄌㄖㄋ 辨音（學習網站最終測試之後；不計入學習網站首頁的「完成 x / y」）
+  var lrn = [];
+  for(var j=0;j<5;j++){ var it={key:'zy:lrn:'+j, title:'國三進階 ㄌㄖㄋ 第 '+(j+1)+' 關', icon:'🌀', lrn:true}; lrn.push(it); zyLevels.push(it); }
 
   var rads = [
     {key:'rad:body', title:'🧒 身體星球挑戰', icon:'🧒'},
@@ -51,6 +54,7 @@ window.CUR = (function(){
     strokeTotal:37,
     planets:planets,
     zy:zyLevels,
+    lrn:lrn,
     rad:rads,
     math:lessons.concat(camps, mental),
     lessons:lessons, camps:camps, mental:mental

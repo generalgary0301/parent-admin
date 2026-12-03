@@ -252,21 +252,21 @@
     var i=0;
     CUR.planets.forEach(function(p){
       var doneN=0;
-      for(var lv=1;lv<=5;lv++){ if(done('zy:'+p[0]+':'+lv)) doneN++; }
-      var key0='zy:'+p[0]+':1';
+      for(var lv=0;lv<5;lv++){ if(done('zy:'+p[0]+':'+lv)) doneN++; }
+      var key0='zy:'+p[0]+':0';
       var anyForced=false;
-      for(var lv=1;lv<=5;lv++) if(forced('zy:'+p[0]+':'+lv)) anyForced=true;
+      for(var lv=0;lv<5;lv++) if(forced('zy:'+p[0]+':'+lv)) anyForced=true;
       var st;
       if(doneN===5) st='done';
       else if(S().settings.unlockAll||anyForced||prevDone) st=(doneN>0?'next':'open');
       else st='locked';
       if(doneN<5 && !S().settings.unlockAll) prevDone=false;
       var levels='';
-      for(var lv=1;lv<=5;lv++){
+      for(var lv=0;lv<5;lv++){
         var k='zy:'+p[0]+':'+lv;
         var x=peek(k);
         var lst=statusOf(k, true);
-        levels+='<div class="lv" style="padding:6px 0 6px 8px"><div class="meta"><b>第 '+lv+' 關 <span class="tag '+(done(k)?'done':(forced(k)?'open':(x.runs?'next':'locked')))+'">'+(done(k)?'🌟×'+x.stars:(x.runs?x.runs+'/3':tagOf(statusOf(k,true))))+'</span></b></div>'+
+        levels+='<div class="lv" style="padding:6px 0 6px 8px"><div class="meta"><b>第 '+(lv+1)+' 關 <span class="tag '+(done(k)?'done':(forced(k)?'open':(x.runs?'next':'locked')))+'">'+(done(k)?'🌟×'+x.stars:(x.runs?x.runs+'/3':tagOf(statusOf(k,true))))+'</span></b></div>'+
           (done(k)?'':'<span class="toggle"><input type="checkbox" data-force="'+k+'"'+(forced(k)?' checked':'')+'></span>')+'</div>';
       }
       html+='<details class="planet-fold"'+(doneN>0&&doneN<5?' open':'')+'><summary class="lv" style="list-style:none"><div class="ic">'+p[2]+'</div><div class="meta"><b>'+p[0]+' '+p[1]+' <span class="tag '+st+'">'+tagOf(st)+'</span></b>'+
@@ -281,6 +281,22 @@
         '<div class="muted">'+(x.stars?'🌟×'+x.stars: (x.runs?'闖關 '+x.runs+'/3':'尚未過關'))+'</div></div>'+
         (done(it.key)?'':'<span class="toggle"><input type="checkbox" data-force="'+it.key+'"'+(forced(it.key)?' checked':'')+'></span>')+'</div>';
     });
+    // 加碼：國三進階 ㄌㄖㄋ（學習網站「最終測試」之後的關卡，5 關）
+    (function(){
+      var doneN=CUR.lrn.filter(function(it){return done(it.key);}).length;
+      var anyForced=CUR.lrn.some(function(it){return forced(it.key);});
+      var st;
+      if(doneN===CUR.lrn.length) st='done';
+      else if(S().settings.unlockAll||anyForced||prevDone) st=(doneN>0?'next':'open');
+      else st='locked';
+      var levels=CUR.lrn.map(function(it,idx){
+        var x=peek(it.key);
+        return '<div class="lv" style="padding:6px 0 6px 8px"><div class="meta"><b>第 '+(idx+1)+' 關 <span class="tag '+(done(it.key)?'done':(forced(it.key)?'open':(x.runs?'next':'locked')))+'">'+(done(it.key)?'🌟×'+x.stars:(x.runs?x.runs+'/3':tagOf(statusOf(it.key,true))))+'</span></b></div>'+
+          (done(it.key)?'':'<span class="toggle"><input type="checkbox" data-force="'+it.key+'"'+(forced(it.key)?' checked':'')+'></span>')+'</div>';
+      }).join('');
+      html+='<details class="planet-fold"'+(doneN>0&&doneN<CUR.lrn.length?' open':'')+'><summary class="lv" style="list-style:none"><div class="ic">🌀</div><div class="meta"><b>國三進階：ㄌ ㄖ ㄋ（加碼） <span class="tag '+st+'">'+tagOf(st)+'</span></b>'+
+        '<div class="bar"><i style="width:'+(doneN/CUR.lrn.length*100)+'%"></i></div><div class="muted">完成 '+doneN+' / '+CUR.lrn.length+' 關</div></div></summary>'+levels+'</details>';
+    })();
     return html+'</div>';
   }
 
