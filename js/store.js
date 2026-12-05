@@ -205,7 +205,7 @@ window.Store = (function(){
     emit();
   }
   function titleOf(key){
-    var all=[].concat(window.CUR.zy, window.CUR.rad, window.CUR.math);
+    var all=[].concat(window.CUR.zy, window.CUR.rad, window.CUR.math, window.CUR.mul||[]);
     for(var i=0;i<all.length;i++) if(all[i].key===key) return all[i].title;
     return key;
   }

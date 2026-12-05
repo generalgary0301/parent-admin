@@ -50,8 +50,17 @@ window.CUR = (function(){
     ['m12','直式減法（三位數、一次退位）'],['m13','進位退位大挑戰（混合）']
   ].map(function(x){return {key:'math:'+x[0], title:'心算：'+x[1], icon:'🧠'};});
 
+  // ✖️ 九九乘法（學習網站 js/mul.js；不需解鎖，三個等級可直接選）key＝mul:<等級>:<段>
+  var mul = [];
+  [['e','簡單','🟢',[1,2,5],false],['m','有點難','🟡',[3,4,6],false],['h','挑戰','🔴',[7,8,9],true]].forEach(function(l){
+    mul.push({key:'mul:'+l[0]+':all', title:'九九乘法 '+l[1]+'：'+l[3].join('、')+' 的乘法一起練', icon:l[2]});
+    l[3].forEach(function(n){ mul.push({key:'mul:'+l[0]+':'+n, title:'九九乘法 '+l[1]+'：只練 '+n+' 的乘法', icon:l[2]}); });
+    if(l[4]) mul.push({key:'mul:'+l[0]+':mix', title:'九九乘法 '+l[1]+'：全表混合 1～9', icon:l[2]});
+  });
+
   return {
     strokeTotal:37,
+    mul:mul,
     planets:planets,
     zy:zyLevels,
     lrn:lrn,
