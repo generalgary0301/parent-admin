@@ -145,6 +145,28 @@ window.Store = (function(){
     },function(){}));
   }
 
+  /* 匯出用：只讀。分頁讀完 sinceIso（ISO 字串，空＝全部）之後的所有 sessions，不受 30 筆限制。 */
+  function fetchSessions(sinceIso,onProgress){
+    if(!db)return Promise.reject(new Error('尚未連上雲端，請稍後再試。'));
+    var PAGE=200, MAX=20000, out=[];
+    function page(last){
+      var q=col().collection('sessions');
+      if(sinceIso)q=q.where('t','>=',sinceIso);
+      q=q.orderBy('t','desc');
+      if(last)q=q.startAfter(last);
+      return q.limit(PAGE).get().then(function(snap){
+        snap.docs.forEach(function(x){var d=x.data();d.id=x.id;out.push(d);});
+        if(onProgress)try{onProgress(out.length);}catch(e){}
+        if(snap.docs.length<PAGE||out.length>=MAX)return out;
+        return page(snap.docs[snap.docs.length-1]);
+      });
+    }
+    return page(null).catch(function(e){
+      if(e&&e.code==='permission-denied')throw new Error('雲端規則不允許讀取完整練習紀錄（permission-denied）。請告訴暖暖。');
+      throw e;
+    });
+  }
+
   function audit(text){
     col().collection('audit').add({t:now(),by:'爸爸',text:text}).catch(function(){});
   }
@@ -313,6 +335,7 @@ window.Store = (function(){
     openTheater:openTheater, endTheater:endTheater, theaterLeft:theaterLeft,
     newPairCode:newPairCode, unpair:unpair, simulatePair:simulatePair,
     setKidPin:setKidPin, changeKidPin:changeKidPin, resolveConflict:resolveConflict,
+    fetchSessions:fetchSessions,
     today:today, onChange:onChange, explain:explain, KID_EMAIL:KID_EMAIL, CHILD:CHILD
   };
 })();

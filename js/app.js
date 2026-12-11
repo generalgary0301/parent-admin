@@ -484,9 +484,86 @@
     };
   }
 
+  /* ---------- 匯出練習紀錄（只讀） ---------- */
+  var exp={days:7,loading:false,count:0,err:'',data:null};
+  function expFiles(){
+    var E=window.ZYExport, d=exp.data; if(!d)return null;
+    var tag='lvn-'+(d.sinceMs?E.ymd(d.sinceMs):'all')+'-'+E.ymd(d.at);
+    var sessions=d.sessions;
+    var pr=(S().lvp)||{};
+    var csv=E.toCSV(sessions);
+    var json=E.toJSON(sessions,{child:S().child.name,exportedAt:new Date(d.at).toISOString(),exportedAtTaipei:E.tpe(d.at),
+      range:{label:d.label,sinceTaipei:d.sinceMs?E.tpe(d.sinceMs):null},progress:{lvp:pr,stars:{bal:S().reward.bal,earned:S().reward.earned}}});
+    return {csv:{name:tag+'.csv',type:'text/csv;charset=utf-8',text:csv},json:{name:tag+'.json',type:'application/json;charset=utf-8',text:json}};
+  }
+  function saveBlob(f){
+    var blob=new Blob([f.text],{type:f.type});
+    var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=f.name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},4000);
+  }
+  function shareFile(f){
+    var file=new File([f.text],f.name,{type:f.type.split(';')[0]});
+    if(!(navigator.canShare&&navigator.canShare({files:[file]}))){toast('這個瀏覽器不能直接分享，請改用下載');return;}
+    navigator.share({files:[file],title:'律恩練習紀錄',text:'律恩練習紀錄 '+f.name}).catch(function(e){if(e&&e.name!=='AbortError')toast('分享失敗：'+(e.message||e));});
+  }
+  function expSummaryHtml(){
+    var E=window.ZYExport, d=exp.data; if(!d)return '';
+    var sm=E.summarize(d.sessions);
+    var h='<div class="card" style="background:var(--card2)"><b>已讀取 '+sm.sessions+' 場練習</b><div class="muted">'+esc(d.label)+'・首次作答 '+sm.total+' 題，答對 '+sm.ok+' 題（'+E.pct(sm.rate)+'）'+(sm.retried?'・另有 '+sm.retried+' 題是答錯後重出的重試題（不計入正確率）':'')+'</div>';
+    if(!sm.sessions){h+='<div class="empty">這段期間沒有練習紀錄</div></div>';return h;}
+    h+='<h3>各科目</h3>';
+    sm.byArea.forEach(function(a){
+      h+='<div class="log"><div style="flex:1"><b>'+esc(a.area)+'</b><div class="when">'+a.sessions+' 場・'+a.total+' 題・答對 '+a.ok+'</div></div><div class="delta '+(a.rate!=null&&a.rate<0.8?'minus':'plus')+'">'+E.pct(a.rate)+'</div></div>';
+    });
+    h+='<h3>最常錯的 10 題</h3>';
+    if(!sm.top.length)h+='<div class="empty">沒有答錯的題目 🎉</div>';
+    sm.top.forEach(function(w,i){
+      h+='<div class="log"><div class="delta minus">'+w.wrong+'</div><div style="flex:1">'+(i+1)+'. '+esc(w.prompt)+'（正解 '+esc(w.expected||'—')+'）'+
+        '<div class="when">'+esc(w.area)+'・'+w.confusions.map(function(c){return c.answer==='（逾時）'?'逾時 ×'+c.n:'把「'+esc(w.expected||'?')+'」選成「'+esc(c.answer)+'」×'+c.n;}).join('；')+'</div></div></div>';
+    });
+    return h+'</div>';
+  }
+  function expCardHtml(){
+    var can=!!(navigator.canShare&&typeof File==='function');
+    var h='<div class="card"><h2>📤 匯出練習紀錄</h2><p class="muted">把律恩的練習題目下載成檔案，再傳給暖暖分析錯題。只讀取，不會改動任何雲端資料。</p>'+
+      '<label class="field"><span>日期範圍（台北時間）</span><select id="exp-range">'+
+      [[7,'最近 7 天'],[30,'最近 30 天'],[0,'全部']].map(function(o){return '<option value="'+o[0]+'"'+(exp.days===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></label>'+
+      '<button class="btn gold" id="exp-load"'+(exp.loading?' disabled':'')+'>'+(exp.loading?'讀取中…已讀 '+exp.count+' 場':'讀取紀錄')+'</button>'+
+      (exp.err?'<div class="warnbox" style="margin-top:10px">'+esc(exp.err)+'</div>':'');
+    if(exp.data){
+      h+='<div class="btn-row" style="margin-top:12px"><button class="btn teal" id="exp-csv">⬇ 下載 CSV（Excel）</button><button class="btn teal" id="exp-json">⬇ 下載 JSON</button></div>';
+      if(can)h+='<div class="btn-row" style="margin-top:8px"><button class="btn ghost" id="exp-sh-csv">📲 分享 CSV</button><button class="btn ghost" id="exp-sh-json">📲 分享 JSON</button></div>';
+      h+='<p class="muted" style="margin-top:8px">CSV 每題一列、時間為台北時間，用 Excel 開啟中文不會亂碼。</p>';
+      h+=expSummaryHtml();
+    }
+    return h+'</div>';
+  }
+  function bindExport(){
+    var sel=$('#exp-range'),ld=$('#exp-load');
+    if(sel)sel.onchange=function(){exp.days=parseInt(sel.value,10)||0;};
+    if(ld)ld.onclick=function(){
+      if(exp.loading)return;
+      var E=window.ZYExport, at=Date.now(), since=E.rangeStartIso(exp.days,at);
+      exp.loading=true;exp.count=0;exp.err='';exp.data=null;viewSessions();
+      Store.fetchSessions(since,function(n){exp.count=n;var b=$('#exp-load');if(b)b.textContent='讀取中…已讀 '+n+' 場';})
+        .then(function(list){
+          exp.data={sessions:list,at:at,sinceMs:since?Date.parse(since):null,label:exp.days?('最近 '+exp.days+' 天（'+E.tpe(Date.parse(since)).slice(0,10)+' 起）'):'全部紀錄'};
+        })
+        .catch(function(e){exp.err=(e&&e.message)||'讀取失敗';})
+        .then(function(){exp.loading=false;viewSessions();});
+    };
+    var bind=function(id,fn){var b=$(id);if(b)b.onclick=fn;};
+    bind('#exp-csv',function(){var f=expFiles();if(f)saveBlob(f.csv);});
+    bind('#exp-json',function(){var f=expFiles();if(f)saveBlob(f.json);});
+    bind('#exp-sh-csv',function(){var f=expFiles();if(f)shareFile(f.csv);});
+    bind('#exp-sh-json',function(){var f=expFiles();if(f)shareFile(f.json);});
+  }
+
   function viewSessions(){
     var s=S();
-    var inner='<div class="card"><h2>練習紀錄</h2><p class="muted">律恩登入後，每次練習的時間、每一題對錯與耗時會出現在這裡。</p>';
+    var inner=expCardHtml();
+    inner+='<div class="card"><h2>練習紀錄</h2><p class="muted">律恩登入後，每次練習的時間、每一題對錯與耗時會出現在這裡（這裡只顯示最新 30 場；要全部請用上面的匯出）。</p>';
     if(!s.sessions||!s.sessions.length) inner+='<div class="empty">還沒有上傳的練習紀錄</div>';
     else s.sessions.forEach(function(se){
       var n=(se.questions||[]).length, ok=(se.questions||[]).filter(function(q){return q.ok;}).length;
@@ -504,6 +581,7 @@
     app.className='app';
     app.innerHTML=shell(inner);
     bindNav();
+    bindExport();
   }
 
   function viewLog(){
