@@ -216,6 +216,7 @@
     inner+=listGalaxy('📚 部首星系', CUR.rad, 'rad');
     inner+=listGalaxy('🔢 數學星系', CUR.math, 'math');
     if(CUR.mul)inner+=mulBlock();
+    if(CUR.astro)inner+=astroBlock();
     inner+='<div class="card galaxy"><div class="ghead"><b>🎮 互動區</b></div><p class="muted" style="margin:0">會做在學習網站首頁，不另開網址。關卡定案後，這裡會一起顯示進度；上傳時與國語、數學同一份律恩帳號。</p></div>';
 
     app.className='app';
@@ -229,6 +230,13 @@
 
   function galaxy(title, sub){
     return '<div class="card galaxy"><div class="ghead"><b>'+title+'</b></div><p class="muted" style="margin:0">'+sub+'</p></div>';
+  }
+  function astroBlock(){
+    var html='<div class="card galaxy"><div class="ghead"><b>🧑‍🚀 測試太空人紀錄</b><span class="muted">'+CUR.astro.filter(function(x){return done(x.key);}).length+' / '+CUR.astro.length+' 有星星</span></div><p class="muted" style="margin:0 0 6px">數學星系裡的分區練習。每回約 10 題（連連看 3 組），第一次就答對 8 成算過關，過關 3 次拿 1 顆星；每一題的作答在「練習題紀錄」，標題開頭是「測試太空人」。</p>';
+    CUR.astro.forEach(function(it){var x=peek(it.key);
+      var sub=x.stars>0?('🌟×'+x.stars+(x.runs?'・本輪 '+x.runs+'/3':'')):(x.runs?('闖關 '+x.runs+'/3'):'尚未過關');
+      html+='<div class="lv"><div class="ic">'+it.icon+'</div><div class="meta"><b>'+esc(it.title)+'</b><div class="muted">'+sub+'</div></div></div>';});
+    return html+'</div>';
   }
   function mulBlock(){
     var html='<div class="card galaxy"><div class="ghead"><b>✖️ 九九乘法</b><span class="muted">'+CUR.mul.filter(function(x){return done(x.key);}).length+' / '+CUR.mul.length+' 有星星</span></div><p class="muted" style="margin:0 0 6px">不需解鎖，律恩可以直接選等級。每回 9～10 題，第一次就打中 8 成算過關，過關 3 次拿 1 顆星；練習紀錄在「練習題紀錄」。</p>';

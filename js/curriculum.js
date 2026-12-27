@@ -58,8 +58,17 @@ window.CUR = (function(){
     if(l[4]) mul.push({key:'mul:'+l[0]+':mix', title:'九九乘法 '+l[1]+'：全表混合 1～9', icon:l[2]});
   });
 
+  // 🧑‍🚀 測試太空人（學習網站 js/astro.js；數學星系裡的分區練習）key＝astro:<分區>:<模式>
+  var astro = [];
+  [['sub10','10以內的減法','➖']].forEach(function(u){
+    [['write','手寫算式','✍️'],['match','連連看','🔗'],['check','勾選','☑️'],['shoot','射氣球','🎈'],['mix','大挑戰','🌟']].forEach(function(m){
+      astro.push({key:'astro:'+u[0]+':'+m[0], title:u[1]+'・'+m[1], icon:m[2]});
+    });
+  });
+
   return {
     strokeTotal:37,
+    astro:astro,
     mul:mul,
     planets:planets,
     zy:zyLevels,
