@@ -125,6 +125,7 @@ window.Store = (function(){
       var d=s.data()||{};
       var data=d.data||{};
       state.lvp=data.lvp||{};
+      state.money=data.money||null;
       state.reward=Object.assign(state.reward,data.reward||{}, d.preview?{bal:d.preview.bal,earned:d.preview.earned}:{});
       if(data.reward){state.reward.bal=data.reward.bal||0;state.reward.earned=data.reward.earned||0;state.reward.hist=data.reward.hist||[];state.starLog=data.reward.log||[];}
       var dev=data.device||d.device||{};

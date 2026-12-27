@@ -217,6 +217,7 @@
     inner+=listGalaxy('🔢 數學星系', CUR.math, 'math');
     if(CUR.mul)inner+=mulBlock();
     if(CUR.astro)inner+=astroBlock();
+    inner+=moneyBlock();
     inner+='<div class="card galaxy"><div class="ghead"><b>🎮 互動區</b></div><p class="muted" style="margin:0">會做在學習網站首頁，不另開網址。關卡定案後，這裡會一起顯示進度；上傳時與國語、數學同一份律恩帳號。</p></div>';
 
     app.className='app';
@@ -230,6 +231,26 @@
 
   function galaxy(title, sub){
     return '<div class="card galaxy"><div class="ghead"><b>'+title+'</b></div><p class="muted" style="margin:0">'+sub+'</p></div>';
+  }
+  function moneyBlock(){
+    var m=S().money;
+    var html='<div class="card galaxy"><div class="ghead"><b>💰 律恩理財王國</b><span class="muted">只讀</span></div>';
+    if(!m){return html+'<p class="muted" style="margin:0">還沒有理財紀錄。律恩在學習網站用過「💰 律恩理財王國」並同步後，這裡會顯示。</p></div>';}
+    var j=m.jars||{}, c=m.cfg||{};
+    var n=function(v){return (+v||0);};
+    html+='<p style="margin:0 0 6px">🛍️ 花用罐 <b>'+n(j.spend)+'</b> 元　🐷 存錢罐 <b>'+n(j.save)+'</b> 元　🎁 分享罐 <b>'+n(j.share)+'</b> 元　一共 <b>'+(n(j.spend)+n(j.save)+n(j.share))+'</b> 元</p>';
+    html+='<p class="muted" style="margin:0 0 6px">設定：每週零用錢 '+n(c.weekly)+' 元・花用 '+n(c.pSpend)+'%／存錢 '+n(c.pSave)+'%／分享 '+n(c.pShare)+'%・爸爸利息 '+n(c.rate)+'%・等待挑戰 '+n(c.waitWeeks)+' 週送 '+n(c.waitBonus)+' 元（在學習網站的家長專區修改）</p>';
+    var apps=(m.apps||[]).slice().reverse().slice(0,8);
+    html+='<p style="margin:6px 0 2px"><b>📒 零用錢申請</b></p>'+(apps.length?'<ul class="list">'+apps.map(function(a){return '<li><span>'+esc(a.week)+' 那週・記帳 '+n(a.entries)+' 筆</span><b>'+(a.status==='approved'?'✅ 已發 '+n(a.amount)+' 元'+(a.interest?'＋利息 '+n(a.interest)+' 元':''):a.status==='pending'?'⏳ 等爸爸確認':'退回')+'</b></li>';}).join('')+'</ul>':'<p class="muted">還沒有申請</p>');
+    var pc=(m.chores||[]).filter(function(x){return x.status==='pending';}).length;
+    if(pc)html+='<p>🧹 幫忙做事：⏳ '+pc+' 件等爸爸確認</p>';
+    if(m.goal)html+='<p>🚀 存錢目標：'+esc((m.goal.emoji||'')+' '+(m.goal.name||''))+' '+n(m.goal.price)+' 元'+(m.goal.bought?'（已買到）':'（存錢罐 '+n(j.save)+' 元）')+'</p>';
+    var lvp=S().lvp||{};
+    html+='<p style="margin:6px 0 2px"><b>🛒 文具店購物挑戰</b></p><div class="muted">'+[['e','🟢 簡單'],['m','🟡 有點難'],['h','🔴 挑戰']].map(function(l){var x=lvp['money:shop:'+l[0]]||{};return l[1]+'：'+(x.stars?'🌟×'+x.stars+' ':'')+'闖關 '+(x.runs||0)+'/3';}).join('<br>')+'</div>';
+    var tx=(m.tx||[]).slice().reverse().slice(0,10);
+    var KN={out:'花錢',in:'收入',none:'這週沒花錢',allowance:'零用錢',interest:'爸爸利息',withdraw:'從存錢罐領錢',chore:'幫忙做事',bonus:'等待獎勵',buy:'買下目標',adjust:'爸爸調整',move:'搬到別的罐子'};
+    html+='<p style="margin:6px 0 2px"><b>📖 最近帳本</b></p>'+(tx.length?'<ul class="list">'+tx.map(function(x){return '<li><span>'+esc(x.date)+'　'+esc(x.item||KN[x.kind]||x.kind)+' <span class="muted">'+esc(KN[x.kind]||'')+'</span></span><b>'+(x.kind==='none'?'—':n(x.amount)+' 元')+'</b></li>';}).join('')+'</ul>':'<p class="muted">還沒有紀錄</p>');
+    return html+'</div>';
   }
   function astroBlock(){
     var html='<div class="card galaxy"><div class="ghead"><b>🧑‍🚀 測試太空人紀錄</b><span class="muted">'+CUR.astro.filter(function(x){return done(x.key);}).length+' / '+CUR.astro.length+' 有星星</span></div><p class="muted" style="margin:0 0 6px">數學星系裡的分區練習。每回約 10 題（連連看 3 組），第一次就答對 8 成算過關，過關 3 次拿 1 顆星；每一題的作答在「練習題紀錄」，標題開頭是「測試太空人」。</p>';
