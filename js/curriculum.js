@@ -66,8 +66,24 @@ window.CUR = (function(){
     });
   });
 
+  // 🧩 文字拼字部首（學習網站 js/pz.js；11 個單元）key＝pz:<單元>
+  var pz = [
+    {key:'pz:u01', title:'1. 左右拼字', icon:'↔️'},
+    {key:'pz:u02', title:'2. 四方拼字', icon:'🧭'},
+    {key:'pz:u03', title:'3. 對對拼字', icon:'👯'},
+    {key:'pz:u04', title:'4. 金字塔拼字', icon:'🔺'},
+    {key:'pz:u05', title:'5. 多步拼字', icon:'🪜'},
+    {key:'pz:u06', title:'6. 對稱的字', icon:'🪞'},
+    {key:'pz:u07', title:'7. 顛倒的字', icon:'🔃'},
+    {key:'pz:u08', title:'8. 差一橫的字', icon:'➖'},
+    {key:'pz:u09', title:'9. 差一豎的字', icon:'｜'},
+    {key:'pz:u10', title:'10. 差一撇的字', icon:'丿'},
+    {key:'pz:u11', title:'11. 差一鉤的字', icon:'🪝'}
+  ];
+
   return {
     strokeTotal:37,
+    pz:pz,
     astro:astro,
     mul:mul,
     planets:planets,

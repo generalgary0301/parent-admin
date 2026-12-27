@@ -214,6 +214,7 @@
     inner+=galaxy('✍️ 筆順訓練基地', '完成 '+ (s.lvp.strokeDone||0)+' / '+CUR.strokeTotal+' 個符號（一個符號 3 關都過才算）', null);
     inner+=zyBlock();
     inner+=listGalaxy('📚 部首星系', CUR.rad, 'rad');
+    if(CUR.pz)inner+=pzBlock();
     inner+=listGalaxy('🔢 數學星系', CUR.math, 'math');
     if(CUR.mul)inner+=mulBlock();
     if(CUR.astro)inner+=astroBlock();
@@ -250,6 +251,14 @@
     var tx=(m.tx||[]).slice().reverse().slice(0,10);
     var KN={out:'花錢',in:'收入',none:'這週沒花錢',allowance:'零用錢',interest:'爸爸利息',withdraw:'從存錢罐領錢',chore:'幫忙做事',bonus:'等待獎勵',buy:'買下目標',adjust:'爸爸調整',move:'搬到別的罐子'};
     html+='<p style="margin:6px 0 2px"><b>📖 最近帳本</b></p>'+(tx.length?'<ul class="list">'+tx.map(function(x){return '<li><span>'+esc(x.date)+'　'+esc(x.item||KN[x.kind]||x.kind)+' <span class="muted">'+esc(KN[x.kind]||'')+'</span></span><b>'+(x.kind==='none'?'—':n(x.amount)+' 元')+'</b></li>';}).join('')+'</ul>':'<p class="muted">還沒有紀錄</p>');
+    return html+'</div>';
+  }
+  function pzBlock(){
+    var p=S().pz||{};var seen=p.seen||{};
+    var html='<div class="card galaxy"><div class="ghead"><b>🧩 文字拼字部首紀錄</b><span class="muted">'+CUR.pz.filter(function(x){return done(x.key);}).length+' / '+CUR.pz.length+' 有星星</span></div><p class="muted" style="margin:0 0 6px">11 個拼字單元（教育部標準），每單元 5,000 題學習量；每回 10 題，第一次答對 8 成算過關，過關 3 次拿 1 顆星；每一題作答紀錄在「練習題紀錄」，標題開頭是「文字拼字部首」。</p>';
+    CUR.pz.forEach(function(it){var x=peek(it.key);var uid=it.key.split(':')[1];var sc=Object.keys(seen[uid]||{}).length;
+      var sub=(x.stars>0?('🌟×'+x.stars+(x.runs?'・本輪 '+x.runs+'/3':'')):(x.runs?('闖關 '+x.runs+'/3'):'尚未過關'))+'・已練 '+sc+' / 5,000 題';
+      html+='<div class="lv"><div class="ic">'+it.icon+'</div><div class="meta"><b>'+esc(it.title)+'</b><div class="muted">'+sub+'</div></div></div>';});
     return html+'</div>';
   }
   function astroBlock(){
